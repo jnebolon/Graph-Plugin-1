@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Built plugin packages (build with tools/package.py)
+*.plugin
+dist/
+
+# Never commit customer job data
+_panel-review/
+job.json
+parts.json
+datasheets.csv
+findings_manual.json
+*.pdf
+*.xlsx
+!skills/**/templates/*
+
+# OS
+.DS_Store
+Thumbs.db

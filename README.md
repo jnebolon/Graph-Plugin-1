@@ -61,7 +61,7 @@ The first job (two sister panels, 40 sheets) re-run with this packaged version r
 
 ## Installing in another organization
 
-1. Get the `.plugin` file (or the git repo once it moves there).
+1. Add this git repo as a plugin marketplace, or build a `.plugin` file with `python tools/package.py`.
 2. An Owner of the target organization: Organization settings → Plugins & skills → Add → Upload a plugin (or add the git repo as a marketplace).
 3. Connect PDF Swallow in that organization.
 4. Nothing in the plugin is tied to a person, email, path or customer.

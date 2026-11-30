@@ -1,0 +1,16 @@
+{
+  "name": "panel-review",
+  "owner": {
+    "name": "Expertise Products"
+  },
+  "metadata": {
+    "description": "Pre-build design review of industrial control panels."
+  },
+  "plugins": [
+    {
+      "name": "panel-review",
+      "source": "./",
+      "description": "Pre-build design review of industrial control panels from E3.series schematic PDFs and BOMs: datasheets into PDF Swallow, wiring graph, code/datasheet/logic checks, tabbed Claude Doc report and build/test pack."
+    }
+  ]
+}
