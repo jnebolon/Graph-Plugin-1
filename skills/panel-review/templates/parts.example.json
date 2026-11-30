@@ -1,0 +1,348 @@
+{
+ "parts": {
+  "2909906": {
+   "kind": "ptcb",
+   "rating_a": 4,
+   "doc": "000661/000662 PTCB E1 24DC/4A NO: electronic breaker, ≤10 ms above 2×In, 24 A per row",
+   "heat_w": 1.0
+  },
+  "2908262": {
+   "kind": "ptcb",
+   "adjustable": [
+    1,
+    8
+   ],
+   "rating_a": 8,
+   "doc": "000664 PTCB E1 24DC/1-8A NO: adjustable 1-8 A, ≤10 ms above 2×In, 24 A per row (21 A at 60 °C)",
+   "heat_w": 1.0
+  },
+  "3LD52200TL13": {
+   "kind": "disconnect",
+   "awg_range": [
+    12,
+    1
+   ],
+   "max_conductors": 1,
+   "sccr_ka": 50,
+   "doc": "000703 Siemens 3LD5220-0TL13 data sheet p3: UL 489 conductor range 12-1 AWG, box terminal, 1 conductor (1x 4...50 mm²)"
+  },
+  "2910349": {
+   "kind": "spd",
+   "sccr_ka": 200,
+   "doc": "000666 VAL-US-120/40/1+1-FM: UL Type 1, SCCR 200 kA"
+  },
+  "1159039": {
+   "kind": "psu",
+   "capacity_a": 20,
+   "boost_a": 30,
+   "efficiency": 0.938,
+   "doc": "000657 PXC_1159039 datasheet: 20 A nominal, 30 A for 5 s (Dynamic Boost), derate 2.5 %/K above 60 °C"
+  },
+  "1159038": {
+   "kind": "psu",
+   "capacity_a": 10,
+   "boost_a": 15,
+   "efficiency": 0.938,
+   "doc": "000655/000656 PXC_1159038: 10 A nominal"
+  },
+  "1487648": {
+   "kind": "safety_relay",
+   "dc_load_a": 0.055,
+   "contact_a": 6,
+   "doc": "000659 PSR-UNI 1487648: 55 mA typ; enabling paths 6 A, AC15/DC13 5 A",
+   "reset_pins": [
+    "T1",
+    "S34"
+   ]
+  },
+  "781-1C-24D": {
+   "kind": "relay",
+   "coil_vdc": 24,
+   "dc_load_a": 0.05,
+   "estimate": true,
+   "contact_a": 15,
+   "force_guided": false,
+   "suppression": false,
+   "motor_rating": false,
+   "requires": {
+    "781-1C-SKT": 1
+   },
+   "doc": "000689 AD 781-1C-24D cutsheet: 24 VDC coil, 15 A contact (no motor/HP rating given), LED, no suppression diode"
+  },
+  "KPR-SCS-24VACDC-1": {
+   "kind": "relay",
+   "coil_vdc": 24,
+   "dc_load_a": 0.008333333333333333,
+   "contact_a": 6,
+   "min_load_ma": 100,
+   "suppression": false,
+   "doc": "000694 Klemsan KPR: coil <0.2 W @24 V; contact 6 A/250 VAC, 6 A/30 VDC; minimum load 6 V DC / 100 mA (AgSnO2); S variant has no RC/diode filter"
+  },
+  "5069-L320ER": {
+   "kind": "controller",
+   "mod_ma": 950,
+   "max_local_modules": 16,
+   "max_enet_nodes": 40,
+   "heat_w": 8.5,
+   "doc": "000687 5069-TD002: MOD power 950 mA max, 16 local modules, 40 EtherNet/IP nodes"
+  },
+  "5069-IB16": {
+   "kind": "io",
+   "io": "DI",
+   "channels": 16,
+   "mod_ma": 75,
+   "sa_ma": 200,
+   "input_ma": 6,
+   "sinking": true,
+   "heat_w": 3.9,
+   "doc": "000686 5069-TD001: MOD 75 mA, SA 200 mA; sinking 10-32 V, 6 mA",
+   "requires": {
+    "5069-RTB18-SPRING": 1
+   }
+  },
+  "5069-OB16": {
+   "kind": "io",
+   "io": "DO",
+   "channels": 16,
+   "mod_ma": 75,
+   "sa_ma": 0,
+   "la_per_ch_a": 0.5,
+   "la_module_a": 8,
+   "heat_w": 0.5,
+   "doc": "000686 5069-TD001 p14: MOD 75 mA, LA 0.5 A/channel, 8 A/module, draws no SA",
+   "requires": {
+    "5069-RTB18-SPRING": 1
+   }
+  },
+  "5069-IF8": {
+   "kind": "io",
+   "io": "AI",
+   "channels": 8,
+   "mod_ma": 75,
+   "sa_ma": 100,
+   "input_ohm_max": 110,
+   "common_minus": true,
+   "heat_w": 2.4,
+   "doc": "000686 5069-TD001 p26: MOD 75 mA, SA 100 mA; input 90 Ω typ / 110 Ω max (current mode); Series A differential, Series B single-ended",
+   "requires": {
+    "5069-RTB18-SPRING": 1
+   }
+  },
+  "5069-OF8": {
+   "kind": "io",
+   "io": "AO",
+   "channels": 8,
+   "mod_ma": 75,
+   "sa_ma": 250,
+   "max_load_ohm": 500,
+   "heat_w": 5.3,
+   "doc": "000686 5069-TD001 p34: MOD 75 mA, SA 250 mA; current mode 500 Ω max load",
+   "requires": {
+    "5069-RTB18-SPRING": 1
+   }
+  },
+  "PLX31-EIP-MBS": {
+   "kind": "module",
+   "dc_load_a": 0.61,
+   "doc": "000697 PLX31-EIP-MBS: 300 mA @24 V nominal, 610 mA max"
+  },
+  "IR315": {
+   "kind": "router",
+   "dc_load_a": 0.2,
+   "doc": "000693 IR315: 320 mA @12 V peak (≈0.2 A @24 V incl. conversion)"
+  },
+  "1085243": {
+   "kind": "switch",
+   "dc_load_a": 0.06,
+   "doc": "000667 FL SWITCH 1108N manual: 60 mA typ"
+  },
+  "HG4G-VCXT22MF-B": {
+   "kind": "hmi",
+   "dc_load_a": 1.0416666666666667,
+   "door_mounted": true,
+   "doc": "000738 IDEC HG4G-VCXT22MF-B: 24 V DC (20.4-28.8 V), 25 W max (20 W without USB2/EXT)"
+  },
+  "3244410": {
+   "kind": "terminal",
+   "awg_range": [
+    26,
+    16
+   ],
+   "count_positions": true
+  },
+  "3244465": {
+   "kind": "terminal",
+   "awg_range": [
+    26,
+    16
+   ],
+   "count_positions": true
+  },
+  "3244559": {
+   "kind": "terminal",
+   "awg_range": [
+    24,
+    12
+   ],
+   "dc_feed": true
+  },
+  "3210541": {
+   "kind": "terminal",
+   "awg_range": [
+    26,
+    12
+   ],
+   "count_positions": true
+  },
+  "3210542": {
+   "kind": "terminal",
+   "awg_range": [
+    26,
+    12
+   ],
+   "count_positions": true
+  },
+  "3210567": {
+   "kind": "terminal",
+   "awg_range": [
+    26,
+    12
+   ],
+   "count_positions": true
+  },
+  "3208511": {
+   "kind": "terminal",
+   "awg_range": [
+    26,
+    16
+   ],
+   "count_positions": true
+  },
+  "3209578": {
+   "kind": "terminal",
+   "awg_range": [
+    26,
+    12
+   ],
+   "clamp_points": 4,
+   "count_positions": true
+  },
+  "3211797": {
+   "kind": "terminal",
+   "awg_range": [
+    24,
+    10
+   ],
+   "clamp_points": 4,
+   "count_positions": true
+  },
+  "3211809": {
+   "kind": "terminal",
+   "awg_range": [
+    24,
+    10
+   ],
+   "clamp_points": 4,
+   "count_positions": true
+  },
+  "3002602": {
+   "kind": "terminal",
+   "awg_range": [
+    24,
+    10
+   ],
+   "fuse_a": 0.25,
+   "count_positions": true
+  },
+  "3273122": {
+   "kind": "terminal",
+   "awg_range": [
+    26,
+    12
+   ],
+   "line_awg_range": [
+    20,
+    8
+   ],
+   "count_positions": true
+  },
+  "3273626": {
+   "kind": "terminal",
+   "awg_range": [
+    24,
+    10
+   ],
+   "line_awg_range": [
+    20,
+    8
+   ]
+  },
+  "SA4114": {
+   "kind": "field",
+   "dc_load_a": 0.1,
+   "doc": "000726 IFM SA4114: 18-30 V DC, <100 mA, active 4-20 mA outputs (2), max load 350 Ω, 10 s power-on delay"
+  },
+  "LR80": {
+   "kind": "field",
+   "dc_load_a": 0.0225,
+   "loop": {
+    "wires": 2,
+    "vmin": 12,
+    "ma": 22.5
+   },
+   "doc": "000727/000728 Flowline EchoBeam LR80: 2-wire 4-20 mA HART, 12-30 V DC supply, max 22.5 mA"
+  },
+  "PI2794": {
+   "kind": "field",
+   "dc_load_a": 0.021,
+   "loop": {
+    "wires": 2,
+    "vmin": 20,
+    "ma": 21
+   },
+   "doc": "000700 IFM PI2794: 2-wire 20-32 V DC, 3.6-21 mA"
+  },
+  "ECP3": {
+   "kind": "field",
+   "dc_load_a": 1.2,
+   "transient": true,
+   "doc": "Hayward ECP-series IOM p4 (000708): ECP3 max load current 1.20 A @24 VDC, 0.30 A @120 VAC; multivoltage 24-240 V"
+  }
+ },
+ "patterns": [
+  {
+   "regex": "^FAZ-([BCD])(\\d+)-.*NA",
+   "kind": "breaker",
+   "rating_group": 2,
+   "curve_group": 1,
+   "ac_branch": true,
+   "listing": "UL 489",
+   "sccr_ka": 10,
+   "awg_range": [
+    18,
+    10
+   ],
+   "wires_per_terminal": 2,
+   "doc": "000692 p6 / 000691 p2: FAZ-NA UL 489, 10 kAIC at 240 VAC, 18-10 AWG, two wires per terminal"
+  },
+  {
+   "regex": "^FAZ-([BCD])(\\d+)",
+   "kind": "breaker",
+   "rating_group": 2,
+   "curve_group": 1,
+   "listing": "UL 1077",
+   "doc": "000692 p18: FAZ-SP UL 1077 supplementary protector"
+  },
+  {
+   "regex": "^KPR",
+   "kind": "relay",
+   "coil_vdc": 24,
+   "dc_load_a": 0.008333333333333333,
+   "contact_a": 6,
+   "min_load_ma": 100,
+   "suppression": false,
+   "doc": "000694 Klemsan KPR"
+  }
+ ],
+ "note": "Example from a 120 VAC / 24 VDC panel (Phoenix, Allen-Bradley 5069, Eaton FAZ). Doc numbers refer to that library; re-read every value from your own PDF Swallow documents before use."
+}

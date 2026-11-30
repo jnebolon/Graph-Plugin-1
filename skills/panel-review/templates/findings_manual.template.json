@@ -1,0 +1,14 @@
+{
+ "note": "Findings that need a person to read a datasheet or drawing. panels: all | [names] | [compare]. severity: error|warning|review|info.",
+ "findings": [
+  {
+   "panels": "all",
+   "severity": "error",
+   "category": "Field interface",
+   "rule": "run_input_type",
+   "device": "P-06",
+   "message": "What is wrong, where (sheet/zone, tags), why (doc number + page), what to do.",
+   "status": "open"
+  }
+ ]
+}

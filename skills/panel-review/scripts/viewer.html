@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a drafting-table tool. Summary strip on top, list-and-detail below, wires drawn in E3 schematic blue. */
+:root{
+  --paper:#f4f5f2; --sheet:#ffffff; --ink:#1d232b; --muted:#5d6672; --rule:#d9dcd6;
+  --wire:#1f4fd1; --field:#b86a00; --ok:#2f7d4f; --warn:#b35c00; --bad:#b3261e; --chip:#eceee9;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#14171b; --sheet:#1b1f24; --ink:#e6e8ea; --muted:#9aa3ad; --rule:#2c3238;
+    --wire:#7fa2ff; --field:#f0a540; --ok:#6cc08f; --warn:#f0a540; --bad:#ff7b72; --chip:#242a30; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#14171b; --sheet:#1b1f24; --ink:#e6e8ea; --muted:#9aa3ad; --rule:#2c3238;
+  --wire:#7fa2ff; --field:#f0a540; --ok:#6cc08f; --warn:#f0a540; --bad:#ff7b72; --chip:#242a30; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:14px/1.45 var(--body);display:flex;flex-direction:column}
+header{padding:14px 20px 10px;border-bottom:1px solid var(--rule);background:var(--sheet);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+h1{font:600 22px/1.1 var(--display);margin:0;letter-spacing:.2px;text-wrap:balance}
+.sub{color:var(--muted);font-size:12.5px;margin-top:3px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{font:500 13px var(--body);padding:6px 12px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+button:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--wire);outline-offset:2px}
+.stats{display:flex;flex-wrap:wrap;gap:8px;padding:10px 20px;border-bottom:1px solid var(--rule)}
+.stat{background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:6px 12px;min-width:110px}
+.stat b{display:block;font:600 20px/1.2 var(--display);font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:12px}
+.stat.flag b{color:var(--warn)} .stat.good b{color:var(--ok)}
+nav.tabs{display:flex;gap:2px;padding:0 20px;border-bottom:1px solid var(--rule);background:var(--paper)}
+nav.tabs button{font:500 13.5px var(--body);border:0;background:none;color:var(--muted);padding:9px 12px;border-bottom:2px solid transparent;cursor:pointer}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--wire)}
+main{flex:1;min-height:0;display:flex}
+.pane{display:none;flex:1;min-height:0}
+.pane.on{display:flex}
+.list{width:300px;min-width:240px;border-right:1px solid var(--rule);display:flex;flex-direction:column;background:var(--sheet)}
+.list input{margin:10px;padding:7px 9px;border:1px solid var(--rule);border-radius:5px;background:var(--paper);color:var(--ink);font:13px var(--body)}
+.list .items{overflow:auto;flex:1}
+.grp{font:600 11px var(--body);text-transform:uppercase;letter-spacing:.6px;color:var(--muted);padding:10px 12px 4px}
+.it{display:flex;justify-content:space-between;gap:8px;padding:5px 12px;cursor:pointer;border-left:3px solid transparent}
+.it:hover{background:var(--chip)} .it.sel{background:var(--chip);border-left-color:var(--wire)}
+.it .t{font:500 13px var(--mono)} .it .d{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail{flex:1;overflow:auto;padding:18px 22px;min-width:0}
+.detail h2{font:600 24px/1.1 var(--display);margin:0 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.chip{background:var(--chip);border-radius:4px;padding:2px 7px;font-size:12px;color:var(--ink)}
+.chip.field{color:var(--field)} .chip.ok{color:var(--ok)} .chip.warn{color:var(--warn)} .chip.bad{color:var(--bad)}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:14px}
+.card{background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-width:0}
+.card h3{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 6px}
+.card p{margin:4px 0}
+.mono{font-family:var(--mono);font-size:12.5px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font:600 11.5px var(--body);text-transform:uppercase;letter-spacing:.4px;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--sheet)}
+td{padding:5px 8px;border-bottom:1px solid var(--rule);vertical-align:top;font-variant-numeric:tabular-nums}
+.tw{overflow:auto;background:var(--sheet);border:1px solid var(--rule);border-radius:6px}
+a.lk{color:var(--wire);text-decoration:none;cursor:pointer;font-family:var(--mono);font-size:12.5px}
+a.lk:hover{text-decoration:underline}
+.wn{font-family:var(--mono);font-weight:500}
+.fw{color:var(--field)}
+.syn{color:var(--muted);font-style:italic}
+svg.ego{width:100%;height:340px;background:var(--sheet);border:1px solid var(--rule);border-radius:6px}
+svg.ego text{font:12px var(--mono);fill:var(--ink)}
+svg.ego .edge{stroke:var(--wire);stroke-width:1.3;fill:none;opacity:.8}
+svg.ego .edge.f{stroke:var(--field);stroke-dasharray:4 4}
+svg.ego .node{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2;cursor:pointer}
+svg.ego .node.c{fill:var(--ink)} svg.ego .lbl.c{fill:var(--sheet);font-weight:600}
+svg.ego .cnt{font-size:10.5px;fill:var(--muted)}
+.full{flex:1;overflow:auto;padding:16px 20px;min-width:0}
+.find{display:grid;gap:14px;max-width:1100px}
+.sev{border-left:4px solid var(--rule);padding-left:10px}
+.sev.bad{border-left-color:var(--bad)} .sev.warn{border-left-color:var(--warn)} .sev.ok{border-left-color:var(--ok)} .sev.info{border-left-color:var(--wire)}
+.find h3{font:600 16px var(--display);margin:0 0 4px;text-transform:none;letter-spacing:0;color:var(--ink)}
+.find .card p{max-width:80ch}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.filters input{padding:6px 9px;border:1px solid var(--rule);border-radius:5px;background:var(--sheet);color:var(--ink);font:13px var(--body);min-width:220px}
+.filters label{font-size:13px;color:var(--muted);display:flex;gap:5px;align-items:center}
+.note{color:var(--muted);font-size:12.5px}
+@media (max-width:760px){
+  main{flex-direction:column}
+  .pane.on{flex-direction:column}
+  .list{width:auto;max-height:38vh;border-right:0;border-bottom:1px solid var(--rule)}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>__TITLE__</h1>
+    <div class="sub" id="src">Extracted from the E3.series schematic PDFs.</div>
+  </div>
+  <div class="seg" role="group" aria-label="Panel">
+    <span id="pbtns"></span>
+  </div>
+</header>
+<div class="stats" id="stats"></div>
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-t="dev">Devices</button>
+  <button role="tab" aria-selected="false" data-t="wire">Wires</button>
+  <button role="tab" aria-selected="false" data-t="net">Nets</button>
+  <button role="tab" aria-selected="false" data-t="find">Findings</button>
+</nav>
+<main>
+  <section class="pane on" id="t-dev">
+    <div class="list"><input id="qd" placeholder="Filter devices (tag, part number)" aria-label="Filter devices"><div class="items" id="dl"></div></div>
+    <div class="detail" id="dd"></div>
+  </section>
+  <section class="pane" id="t-wire">
+    <div class="full">
+      <div class="filters">
+        <input id="qw" placeholder="Wire number, device or pin (e.g. 231, X7, K10:33)" aria-label="Filter wires">
+        <label><input type="checkbox" id="fo"> Field wires only</label>
+        <span class="note" id="wc"></span>
+      </div>
+      <div class="tw"><table><thead><tr><th>Wire</th><th>AWG</th><th>Colour</th><th>End A</th><th>End B</th><th>Net</th><th>Sheet/zone</th></tr></thead><tbody id="wt"></tbody></table></div>
+    </div>
+  </section>
+  <section class="pane" id="t-net">
+    <div class="list"><input id="qn" placeholder="Filter nets (#signal, device, wire)" aria-label="Filter nets"><div class="items" id="nl"></div></div>
+    <div class="detail" id="nd"></div>
+  </section>
+  <section class="pane" id="t-find"><div class="full"><div class="find" id="fd"></div></div></section>
+</main>
+__DATA__
+<script>
+const S={panel:null,data:{},dev:null,net:null};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CAT={plc_controller:'PLC',plc_io_module:'PLC I/O',circuit_breaker:'Breakers',relay:'Relays',power_supply:'Power supplies',terminal_strip:'Terminal strips',
+ distribution_block:'Distribution blocks',surge_protector:'Surge protection',disconnect:'Disconnect',ethernet_switch:'Network',router:'Network',hmi:'HMI & operator',pushbutton:'HMI & operator',
+ enclosure_ac:'Enclosure',enclosure:'Enclosure',module:'Gateways & modules',cable:'Network',field_device:'Field devices',other:'Other'};
+const ORDER=['Field devices','PLC','PLC I/O','Power supplies','Breakers','Relays','Safety','Terminal strips','Distribution blocks','Disconnect','Surge protection','Network','Gateways & modules','HMI & operator','Enclosure','Other'];
+function endLabel(e){
+  if(!e) return '';
+  if(e.k==='junction') return `<span class="syn">junction (${esc(e.net)})</span>`;
+  const pin=e.syn?`<span class="syn">${esc(e.p)}</span>`:esc(e.p??'?');
+  const fn=e.fn?`[${esc(e.fn)}]`:'';
+  return `<a class="lk" data-dev="${esc(e.d)}">${esc(e.d??'?')}${fn}</a><span class="mono">:${pin}</span>${e.ch?` <span class="chip">${esc(e.ch)}</span>`:''}${e.inf?' <span class="chip warn" title="Tag inferred from the PLC channel label">inferred</span>':''}`;
+}
+async function load(p){
+  if(!S.data[p]){
+    try{ S.data[p]=JSON.parse(document.getElementById('data-'+p).textContent); }
+    catch(err){ $('dd').innerHTML='<p>Could not read the embedded data for panel '+p+'.</p>'; return; }
+  }
+  S.panel=p; const D=S.data[p];
+  PANELS.forEach(x=>$('pb-'+x).setAttribute('aria-pressed',x===p));
+  $('src').textContent=`${D.source.schematic} (${D.source.revision}) + ${D.source.bom}. Drawing ${D.source.drawing}.`;
+  // index wires by device
+  D.byDev={}; D.wireBy={}; D.netBy={};
+  D.wires.forEach(w=>{D.wireBy[w.n]=w; w.e.forEach(e=>{ if(e.d){(D.byDev[e.d]=D.byDev[e.d]||[]).push(w);} });});
+  D.nets.forEach(n=>D.netBy[n.id]=n);
+  stats(); devList(); wireTable(); netList(); findings();
+  const first=Object.keys(D.devices).find(t=>D.devices[t].c==='plc_controller')||Object.keys(D.devices)[0];
+  showDev(S.dev&&D.devices[S.dev]?S.dev:first); showNet(D.nets[0].id);
+}
+function stats(){
+  const D=S.data[S.panel], c=D.checks, x=(c.xref_label||[]);
+  const fd=Object.values(D.devices).filter(d=>d.c==='field_device').length;
+  const fw=D.wires.filter(w=>w.f).length;
+  const vr=D.validation.rows, moved=vr.filter(r=>r.status!=='match').length;
+  const flags=(c.channel_label_mismatch||[]).length+(c.net_fed_by_multiple_breakers||[]).length;
+  $('stats').innerHTML=[
+    [Object.keys(D.devices).length,'devices',''],[fd,'field devices',''],[D.wires.length,`wires (${fw} field)`,''],[D.nets.length,'nets',''],
+    [`${x.filter(i=>i.ok).length}/${x.length}`,'off-page refs verified','good'],[flags,'drawing checks to review',flags?'flag':'good'],
+    [`${moved}/${vr.length}`,'field-wiring rows stale','flag']
+  ].map(([b,s,k])=>`<div class="stat ${k}"><b>${b}</b><span>${s}</span></div>`).join('');
+}
+function devList(){
+  const D=S.data[S.panel], q=$('qd').value.trim().toLowerCase();
+  const groups={};
+  Object.entries(D.devices).forEach(([t,d])=>{
+    if(q && !(t.toLowerCase().includes(q)||d.pn.join(' ').toLowerCase().includes(q)||(d.desc||'').toLowerCase().includes(q))) return;
+    let g=CAT[d.c]||'Other'; if(t==='K10'||(d.desc||'').match(/Safety Relay/i)) g='Safety';
+    (groups[g]=groups[g]||[]).push([t,d]);
+  });
+  const nat=(a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true});
+  $('dl').innerHTML=ORDER.filter(g=>groups[g]).map(g=>`<div class="grp">${g} · ${groups[g].length}</div>`+groups[g].sort(nat).map(([t,d])=>
+    `<div class="it${t===S.dev?' sel':''}" data-dev="${esc(t)}" tabindex="0"><span class="t">${esc(t)}</span><span class="d">${esc(d.pn[0]||d.mod[0]||'')}</span></div>`).join('')).join('')||'<p class="note" style="padding:12px">No device matches that filter.</p>';
+}
+function otherEnd(w,t){ const i=w.e.findIndex(e=>e.d===t); return w.e[i===0?1:0]; }
+function showDev(t){
+  const D=S.data[S.panel], d=D.devices[t]; if(!d) return;
+  S.dev=t; document.querySelectorAll('#dl .it').forEach(e=>e.classList.toggle('sel',e.dataset.dev===t));
+  const ws=(D.byDev[t]||[]).slice().sort((a,b)=>{const pa=(a.e.find(e=>e.d===t)||{}).p||'', pb=(b.e.find(e=>e.d===t)||{}).p||''; return pa.localeCompare(pb,undefined,{numeric:true})||(+a.n-+b.n);});
+  const chips=[`<span class="chip">${esc((CAT[d.c]||d.c))}</span>`].concat(d.pn.map(p=>`<span class="chip mono">${esc(p)}</span>`));
+  if(d.c==='field_device') chips.push(d.pid?`<span class="chip ok">on P&amp;ID (${esc(d.pids.join(', '))})</span>`:`<span class="chip warn">not found on P&amp;ID by this tag</span>`);
+  const ds=d.ds.length?d.ds.map(([n,f])=>`<p class="mono">${n?`<b>${n}</b>`:'<span class="chip warn">not uploaded</span>'} ${esc(f)}</p>`).join(''):'<p class="note">No datasheet linked yet.</p>';
+  const eq=d.eq&&d.eq.length?d.eq.map(r=>`<p>${esc(r.item)}: <span class="mono">${esc(r.mfr)} ${esc(r.model)}</span> <span class="note">(${esc(r.sys)}, matched by ${esc(r.m)})</span></p>`).join(''):'';
+  const rows=ws.map(w=>{const me=w.e.find(e=>e.d===t), o=otherEnd(w,t);
+    return `<tr><td class="mono">${me&&me.syn?`<span class="syn">${esc(me.p)}</span>`:esc(me?me.p:'')}${me&&me.fn?` <span class="note">${esc(me.fn)}</span>`:''}</td><td><a class="lk" data-wire="${w.n}">${w.n}</a></td><td>${esc(w.g)}</td><td class="${w.f?'fw':''}">${esc(w.c)}${w.f?' · field':''}</td><td>${endLabel(o)}</td><td><a class="lk" data-net="${w.net}">${w.net}</a></td></tr>`}).join('');
+  const jm=D.jumpers.filter(j=>j.members.some(m=>m.split(':')[0].replace(/\[.*\]/,'')===t));
+  $('dd').innerHTML=`<h2>${esc(t)}</h2><div class="chips">${chips.join('')}</div>
+   <div class="meta">
+    <div class="card"><h3>Description</h3><p>${esc(d.desc||(d.fn.length?d.fn.join(', '):'')||'Not in the panel BOM (field device or drawing-only item).')}</p><p class="note">${d.sup?esc(d.sup)+' · ':''}schematic sheets ${d.sh.join(', ')}</p>${eq}</div>
+    <div class="card"><h3>Datasheets in PDF Swallow</h3>${ds}</div>
+    <div class="card"><h3>Pins drawn</h3><p class="mono">${esc(d.pins.join('  '))||'—'}</p>${Object.keys(d.al||{}).length?`<p class="note">Also labelled: ${Object.entries(d.al).map(([k,v])=>esc(k)+' = '+esc(v.join('/'))).join('; ')}</p>`:''}</div>
+   </div>
+   ${ego(t,ws)}
+   <h3 style="font:600 12px var(--body);text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:16px 0 6px">Connections (${ws.length} wires)</h3>
+   <div class="tw"><table><thead><tr><th>Pin</th><th>Wire</th><th>AWG</th><th>Colour</th><th>Other end</th><th>Net</th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="note">No wires end on this device in the schematic.</td></tr>'}</tbody></table></div>
+   ${jm.length?`<p class="note" style="margin-top:10px">Bridged (plug-in jumpers / combs): ${jm.slice(0,6).map(j=>esc(j.members.join(' + '))+' (sheet '+j.sheet+')').join('; ')}${jm.length>6?' …':''}</p>`:''}`;
+}
+function ego(t,ws){
+  const nb={};
+  ws.forEach(w=>{const o=otherEnd(w,t); const k=o&&o.d?o.d:(o&&o.k==='junction'?'junction':'?'); (nb[k]=nb[k]||{n:0,f:false}); nb[k].n++; nb[k].f=nb[k].f||w.f;});
+  const keys=Object.keys(nb).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).slice(0,24);
+  if(!keys.length) return '';
+  const W=900,H=340,cx=W/2,cy=H/2,rx=Math.min(380,90+keys.length*20),ry=130;
+  let s=`<svg class="ego" viewBox="0 0 ${W} ${H}" role="img" aria-label="Devices wired to ${esc(t)}">`;
+  keys.forEach((k,i)=>{const a=-Math.PI/2+2*Math.PI*i/keys.length, x=cx+rx*Math.cos(a), y=cy+ry*Math.sin(a);
+    s+=`<path class="edge${nb[k].f?' f':''}" d="M${cx},${cy} L${x},${y}"/>`;
+    s+=`<g data-dev="${esc(k)}" style="cursor:pointer"><rect class="node" x="${x-48}" y="${y-13}" width="96" height="26" rx="4"/><text x="${x}" y="${y+4}" text-anchor="middle">${esc(k.length>12?k.slice(0,11)+'…':k)}</text>`+
+         `<text class="cnt" x="${x}" y="${y+24}" text-anchor="middle">${nb[k].n} wire${nb[k].n>1?'s':''}</text></g>`;});
+  s+=`<rect class="node c" x="${cx-54}" y="${cy-16}" width="108" height="32" rx="5"/><text class="lbl c" x="${cx}" y="${cy+5}" text-anchor="middle">${esc(t)}</text></svg>`;
+  return s+`<p class="note">Blue = panel wiring, amber dashed = field wiring. ${Object.keys(nb).length>24?'Showing the first 24 neighbours.':''} Select a box to open that device.</p>`;
+}
+function wireTable(){
+  const D=S.data[S.panel], q=$('qw').value.trim().toLowerCase(), fo=$('fo').checked;
+  const rows=D.wires.filter(w=>{ if(fo&&!w.f) return false; if(!q) return true;
+    const hay=[w.n,...w.e.map(e=>`${e.d}:${e.p}`),...w.e.map(e=>e.d||'')].join(' ').toLowerCase(); return hay.includes(q);});
+  $('wc').textContent=`${rows.length} of ${D.wires.length} wires`;
+  $('wt').innerHTML=rows.slice(0,600).map(w=>`<tr id="w-${w.n}"><td class="wn">${w.n}</td><td>${esc(w.g)}</td><td class="${w.f?'fw':''}">${esc(w.c)}${w.f?' · field':''}</td><td>${endLabel(w.e[0])}</td><td>${endLabel(w.e[1])}</td><td><a class="lk" data-net="${w.net}">${w.net}</a></td><td class="mono note">${esc(w.z.join(' '))}</td></tr>`).join('');
+}
+function netList(){
+  const D=S.data[S.panel], q=$('qn').value.trim().toLowerCase();
+  const ns=D.nets.filter(n=>!q||[n.name,...n.sig,...n.p,...n.w].join(' ').toLowerCase().includes(q));
+  $('nl').innerHTML=ns.slice(0,400).map(n=>`<div class="it${n.id===S.net?' sel':''}" data-net="${n.id}" tabindex="0"><span class="t">${esc(n.name)}</span><span class="d">${n.p.length} pins · ${n.w.length} wires</span></div>`).join('')||'<p class="note" style="padding:12px">No net matches that filter.</p>';
+}
+function showNet(id){
+  const D=S.data[S.panel], n=D.netBy[id]; if(!n) return; S.net=id;
+  document.querySelectorAll('#nl .it').forEach(e=>e.classList.toggle('sel',e.dataset.net===id));
+  $('nd').innerHTML=`<h2>${esc(n.name)}</h2><div class="chips"><span class="chip mono">${n.id}</span>${n.sig.map(s=>`<span class="chip mono">${esc(s)}</span>`).join('')}<span class="chip">sheets ${n.sh.join(', ')}</span></div>
+   <div class="meta"><div class="card"><h3>Pins on this net (${n.p.length})</h3><p>${n.p.map(p=>{const d=p.split(':')[0].replace(/\[.*\]/,'');return `<a class="lk" data-dev="${esc(d)}">${esc(p)}</a>`}).join(' &nbsp; ')}</p></div>
+   <div class="card"><h3>Wires (${n.w.length})</h3><p>${n.w.map(w=>`<a class="lk" data-wire="${w}">${w}</a>`).join(' ')}</p></div></div>`;
+}
+function findings(){
+  const D=S.data[S.panel], c=D.checks, v=D.validation, rc=D.recon;
+  const cnt={}; v.rows.forEach(r=>cnt[r.status]=(cnt[r.status]||0)+1);
+  const ren=(v.renames||[]).map(r=>`<tr><td class="mono">${esc(r.old)}</td><td class="mono">${esc(r.new)}</td><td>${r.count}</td></tr>`).join('');
+  const moved=v.rows.filter(r=>['terminal_moved','wire_reassigned','wire_not_in_rev'].includes(r.status)||r.gauge_match===false);
+  const cm=(c.channel_label_mismatch||[]), mb=(c.net_fed_by_multiple_breakers||[]), dp=(c.duplicate_pin_label||[]);
+  const cov=D.coverage.filter(x=>!x.covered);
+  const x=c.xref_label||[];
+  const dr=(D.drc||[]).slice().sort((a,b)=>['error','warning','review','info'].indexOf(a.severity)-['error','warning','review','info'].indexOf(b.severity)), sevc={error:'bad',warning:'warn',review:'info',info:'ok'};
+  const gc=D.gauge||[], gbad=gc.filter(r=>!r.ok);
+  const drcHtml=`<div class="card sev ${dr.some(f=>f.severity==='error')?'bad':'warn'}"><h3>Design-rule checks</h3>
+   <p>${dr.filter(f=>f.severity==='error').length} errors, ${dr.filter(f=>f.severity==='warning').length} warnings, ${dr.filter(f=>f.severity==='review').length} to review. Wire gauge was checked against the breaker that protects each wire for ${gc.length} wires; ${gbad.length} exceed the UL 508A limit for their size.</p>
+   <div class="tw" style="margin-top:8px"><table><thead><tr><th>Severity</th><th>Check</th><th>Finding</th></tr></thead><tbody>${dr.map(f=>`<tr><td><span class="chip ${sevc[f.severity]==='bad'?'bad':sevc[f.severity]==='info'?'':'warn'}">${f.severity}</span></td><td class="mono">${f.category?esc(f.category)+'<br>':''}${esc(f.rule.replace(/_/g,' '))}</td><td>${esc(f.message)}${f.wire?` <a class="lk" data-wire="${esc(f.wire)}">wire ${esc(f.wire)}</a>`:''}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const L=D.loads||{ac_breakers:[],dc_breakers:[],psus:[]};
+  const pct=(a,b)=>b?Math.round(100*a/b)+'%':'';
+  const loadHtml=`<div class="card sev info"><h3>Load budget from datasheets</h3>
+   <p>Loads come from FLA text on the drawing (120 VAC) and from datasheets in PDF Swallow (24 VDC). Items marked <i>est.</i> have no datasheet in the library yet.</p>
+   <div class="tw" style="margin-top:8px"><table><thead><tr><th>Supply</th><th>Rating</th><th>Steady load</th><th>Peak (valves moving)</th></tr></thead><tbody>${L.psus.map(r=>`<tr><td class="mono"><a class="lk" data-dev="${esc(r.psu)}">${esc(r.psu)}</a> ${esc(r.pn)}</td><td>${r.cap} A</td><td>${r.steady} A (${pct(r.steady,r.cap)})</td><td>${r.peak} A (${pct(r.peak,r.cap)})</td></tr>`).join('')}</tbody></table></div>
+   <div class="tw" style="margin-top:8px"><table><thead><tr><th>120 VAC breaker</th><th>Rating</th><th>Drawn FLA</th><th>Loads</th></tr></thead><tbody>${L.ac_breakers.filter(r=>r.load>0).map(r=>`<tr><td class="mono"><a class="lk" data-dev="${esc(r.breaker)}">${esc(r.breaker)}</a></td><td>${r.rating} A</td><td>${r.load>r.rating?'<b>':''}${r.load} A (${pct(r.load,r.rating)})${r.load>r.rating?'</b>':''}</td><td class="mono">${esc(Object.entries(r.loads).map(([k,v])=>k+' '+v).join(', '))}</td></tr>`).join('')}</tbody></table></div>
+   <div class="tw" style="margin-top:8px"><table><thead><tr><th>24 VDC breaker</th><th>Rating</th><th>Load</th><th>Items</th></tr></thead><tbody>${L.dc_breakers.filter(r=>r.items.length).map(r=>`<tr><td class="mono"><a class="lk" data-dev="${esc(r.breaker)}">${esc(r.breaker)}</a></td><td>${r.rating} A</td><td>${r.load} A (${pct(r.load,r.rating)})</td><td>${r.items.map(i=>`<span class="mono">${esc(i.device)}</span> ${i.amps} A${i.estimate?' <i>est.</i>':''}`).join(', ')}</td></tr>`).join('')}</tbody></table></div></div>`;
+  $('fd').innerHTML=drcHtml+loadHtml+`
+  <div class="card sev bad"><h3>The field-device wiring PDF is out of date</h3>
+   <p>It was traced from an earlier revision than the as-built schematic. Of ${v.rows.length} rows, ${cnt.match||0} still match. ${cnt.strip_renamed||0} differ only because terminal strips or breakers were renumbered, ${cnt.terminal_moved||0} moved to another level of the same terminal, and ${cnt.wire_reassigned||0} wire numbers now land somewhere else (mostly cable-shield drains, which the schematic ties to the cable shield, not the device).</p>
+   <div class="tw" style="max-width:420px;margin-top:8px"><table><thead><tr><th>Field-wiring PDF</th><th>As-built</th><th>Rows</th></tr></thead><tbody>${ren}</tbody></table></div>
+   ${moved.length?`<div class="tw" style="margin-top:10px"><table><thead><tr><th>Wire</th><th>Device</th><th>Field-wiring PDF</th><th>As-built panel end</th><th>Gauge (PDF → as-built)</th><th>Status</th></tr></thead><tbody>${moved.map(r=>`<tr><td class="wn"><a class="lk" data-wire="${r.wire}">${r.wire}</a></td><td class="mono">${esc(r.field_device)}</td><td class="mono">${esc(r.fw_panel)}</td><td class="mono">${esc((r.graph_panel||[]).join(' | '))}</td><td>${esc(r.fw_gauge)}${r.gauge_match===false?` → <b>${esc(r.graph_gauge)}</b>`:''}</td><td>${esc(r.status.replace(/_/g,' '))}</td></tr>`).join('')}</tbody></table></div>`:''}
+  </div>
+  ${cm.length?`<div class="card sev warn"><h3>PLC channel labels disagree with the instrument wired to them</h3>${cm.map(i=>`<p><span class="mono">${esc(i.module)} ${esc(i.pin)}</span> is labelled <b>${esc(i.label)}</b> but its loop runs to <span class="mono">${esc(i.wired_field_devices.join(', '))}</span> (sheet ${i.sheet}).</p>`).join('')}</div>`:''}
+  ${mb.length?`<div class="card sev warn"><h3>One signal fed by two breakers</h3><p>In E3 a signal name is one net, so these potentials connect two protective devices. Either the outputs are paralleled on purpose or two circuits share a signal name by mistake.</p>${mb.map(i=>`<p><a class="lk" data-net="${i.net}">${esc(i.signals.join(' '))}</a>: <span class="mono">${esc(i.breaker_outputs.join(' + '))}</span></p>`).join('')}</div>`:''}
+  <div class="card sev info"><h3>Tags do not line up with the P&amp;ID</h3><p>${esc(rc.note)}</p>
+   <p><b>Matched by name (${rc.in_schematic_and_pid.length}):</b> <span class="mono">${esc(rc.in_schematic_and_pid.join(', '))}</span></p>
+   <p><b>Schematic only (${rc.schematic_only.length}):</b> <span class="mono">${esc(rc.schematic_only.join(', '))}</span></p>
+   <p><b>P&amp;ID only (${rc.pid_only.length}):</b> <span class="mono">${esc(rc.pid_only.join(', '))}</span></p></div>
+  <div class="card sev info"><h3>Datasheet gaps</h3><p>${cov.length} devices with a known part or model number have no matching document in PDF Swallow yet. Several are accessories (mounting kits, brackets); the ones that matter for the graph are the actuators, transmitters, UV units, blowers and pumps.</p>
+   <p class="mono">${esc([...new Set(cov.flatMap(x=>x.part_numbers))].join(' · '))}</p>
+   <p>Wrong auto-extracted part numbers on uploaded docs: ${Object.entries((D.pdfs||{}).wrong_auto_part_numbers||{}).map(([k,v])=>`<span class="mono">${k} → ${esc(v)}</span>`).join(', ')||'none recorded'}. Not found in the library: <span class="mono">${esc(((D.pdfs||{}).files_not_found_in_library||[]).join(', ')||'none recorded')}</span>.</p></div>
+  <div class="card sev ok"><h3>How far to trust the graph</h3>
+   <p>Every off-page connector in the drawing names the pin on the other side. ${x.filter(i=>i.ok).length} of ${x.length} of those labels agree with the net the extractor built, and no net carries two different signal names. Each wire has exactly two resolved ends.</p>
+   <p>Inferred items are marked: ${D.inferred.length} unlabelled instrument symbols took their tag from the PLC channel they are wired to, and pins drawn without a pin number are named p1, p2 by position. ${dp.length?`Pins drawn twice with the same label on one sheet were kept separate: ${esc(dp.map(i=>i.device+':'+i.pin).join(', '))}.`:''}</p></div>`;
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-dev],[data-wire],[data-net]'); if(!t) return;
+  if(t.dataset.dev&&S.data[S.panel].devices[t.dataset.dev]){ tab('dev'); showDev(t.dataset.dev); $('dd').scrollTop=0; }
+  else if(t.dataset.wire){ tab('wire'); $('qw').value=t.dataset.wire; $('fo').checked=false; wireTable(); }
+  else if(t.dataset.net){ tab('net'); $('qn').value=''; netList(); showNet(t.dataset.net); }
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('it')) e.target.click(); });
+function tab(k){ document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===k)); document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='t-'+k)); }
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+$('qd').oninput=devList; $('qw').oninput=wireTable; $('fo').onchange=wireTable; $('qn').oninput=netList;
+const PANELS=__PANELS__;
+$('pbtns').innerHTML=PANELS.map((x,i)=>`<button id="pb-${x}" aria-pressed="${i===0}">${x[0].toUpperCase()+x.slice(1)} panel</button>`).join(' ');
+PANELS.forEach(x=>$('pb-'+x).onclick=()=>load(x));
+load(PANELS[0]);
+</script>
+</body>
+</html>

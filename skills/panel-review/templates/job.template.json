@@ -1,0 +1,66 @@
+{
+ "job": "<job name>",
+ "drawing": "<drawing number>",
+ "cad": "e3",
+ "title_rect": null,
+ "panels": {
+  "<panel name>": {
+   "schematic": "<path/to/schematic.pdf>",
+   "bom": "<path/to/bom.pdf>",
+   "revision": "<rev>",
+   "field_wiring": null,
+   "safety_relay": null,
+   "bus_relay": null
+  }
+ },
+ "compare": [],
+ "datasheet_index": "datasheets.csv",
+ "pn_aliases": {},
+ "nets": {
+  "pe_bars": [],
+  "dc_commons": [],
+  "ac_neutral_bars": [],
+  "supply_tag": "SUPPLY",
+  "disconnect": "DIS1",
+  "disconnect_load_pins": [
+   "2",
+   "6",
+   "8"
+  ],
+  "disconnect_line_pins": [
+   "1",
+   "3",
+   "5",
+   "7"
+  ],
+  "main_breaker": null,
+  "fuse_terminal_a": 0.25
+ },
+ "colours": {
+  "PE": [
+   "Green-Yellow"
+  ],
+  "AC neutral": [
+   "White"
+  ],
+  "AC line": [
+   "Black"
+  ],
+  "DC 0V": [
+   "WhiteBlue"
+  ],
+  "DC +24V": [
+   "Blue"
+  ]
+ },
+ "terminal_notes": [],
+ "panel_fla": null,
+ "nameplate": {},
+ "ac_fla": {},
+ "motor_tag_regex": "^(P|M|B)-",
+ "valve_tag_regex": "^XV-\\d",
+ "tag_loads": [],
+ "load_overrides": [],
+ "powerup_extra": [],
+ "manual_findings": "findings_manual.json"
+}

@@ -1,0 +1,35 @@
+"""Run the panel-review pipeline for a job folder.
+
+  python run_all.py [--job <folder>] [graph|checks|outputs|all]
+
+  graph    graph_build -> enrich -> validate (field wiring) -> markups (stage: /panel-graph)
+  checks   checks -> dschecks -> review -> deep (+ compare) -> collect   (stage: /panel-checks)
+  outputs  export CSVs -> viewer HTML -> build/test pack xlsx           (stage: /panel-report)
+  all      everything, in order (default)
+
+Needs Python 3.9+, pymupdf and openpyxl. Every script reads job.json and parts.json from the job
+folder (PANEL_JOB or --job) and writes to <job>/_panel-review/work and /deliver.
+"""
+import os, sys, subprocess, json, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+args = sys.argv[1:]
+job = None
+if '--job' in args:
+    i = args.index('--job'); job = args[i + 1]; del args[i:i + 2]
+env = dict(os.environ)
+if job: env['PANEL_JOB'] = os.path.abspath(job)
+stage = args[0] if args else 'all'
+STAGES = {
+    'graph': ['graph_build.py', 'enrich.py', 'validate.py', 'markups.py'],
+    'checks': ['checks.py', 'dschecks.py', 'review.py', 'deep.py', 'collect.py'],
+    'outputs': ['export.py', 'viewer.py', 'build_pack.py'],
+}
+order = STAGES[stage] if stage in STAGES else STAGES['graph'] + STAGES['checks'] + STAGES['outputs']
+for s in order:
+    t = time.time()
+    r = subprocess.run([sys.executable, os.path.join(HERE, s)], env=env, capture_output=True, text=True)
+    tail = (r.stdout.strip().splitlines() or [''])[-1][:200]
+    print(f'{s:16s} {"ok " if r.returncode == 0 else "FAILED"} {time.time() - t:5.1f}s  {tail}')
+    if r.returncode != 0:
+        print(r.stderr[-3000:]); sys.exit(r.returncode)
