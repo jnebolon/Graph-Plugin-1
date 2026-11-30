@@ -51,6 +51,52 @@ def is_cloud(p):
     closed = p.get('closePath') or math.dist((first.x, first.y), (last.x, last.y)) < max(6, avg)
     return closed and avg < max(r.width, r.height) / 4
 
+def cloud_chains(paths, tol=1.5, min_frags=8):
+    """Revision clouds that CAD/PDF exporters split into one small path per scallop.
+
+    Collects short arc fragments (mostly Bezier curves, under 60 pt), joins fragments whose
+    end points meet (within tol), and returns the bounding rectangles of closed chains of at
+    least min_frags fragments: each fragment touches another at both of its ends."""
+    frags = []
+    for p in paths:
+        it = p['items']
+        if not it or len(it) > 6: continue
+        nc = sum(1 for i in it if i[0] == 'c')
+        if nc == 0 or nc < len(it) - 1: continue
+        r = p['rect']
+        if max(r.width, r.height) > 60 or p.get('fill'): continue
+        a, b = it[0][1], it[-1][-1]
+        frags.append((p, (a.x, a.y), (b.x, b.y)))
+    if len(frags) < min_frags: return []
+    # bucket end points for neighbour lookup
+    grid = collections.defaultdict(list)
+    for k, (_, a, b) in enumerate(frags):
+        for pt in (a, b): grid[(round(pt[0] / tol), round(pt[1] / tol))].append((k, pt))
+    def near(pt, k):
+        gx, gy = round(pt[0] / tol), round(pt[1] / tol)
+        out = set()
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for j, q in grid.get((gx + dx, gy + dy), []):
+                    if j != k and math.dist(pt, q) <= tol: out.add(j)
+        return out
+    nb = [near(a, k) | near(b, k) for k, (_, a, b) in enumerate(frags)]
+    ends_ok = [bool(near(a, k)) and bool(near(b, k)) for k, (_, a, b) in enumerate(frags)]
+    seen, out = set(), []
+    for k in range(len(frags)):
+        if k in seen: continue
+        comp, stack = [], [k]
+        seen.add(k)
+        while stack:
+            x = stack.pop(); comp.append(x)
+            for y in nb[x]:
+                if y not in seen: seen.add(y); stack.append(y)
+        if len(comp) >= min_frags and all(ends_ok[x] for x in comp):
+            r = pymupdf.Rect(frags[comp[0]][0]['rect'])
+            for x in comp: r |= frags[x][0]['rect']
+            if r.width >= 20 and r.height >= 20: out.append((r, len(comp), frags[comp[0]][0].get('color')))
+    return out
+
 def is_freehand(p):
     """Pen stroke: a long run of tiny segments, not a symbol outline."""
     it = p['items']
@@ -122,7 +168,7 @@ def run():
                     r = pymupdf.Rect(rect); r = pymupdf.Rect(r.x0 - 40, r.y0 - 40, r.x1 + 40, r.y1 + 40) & pg.rect
                     if r.width > 4 and r.height > 4:
                         fn = cfg.path('markups', f'{safe(lab)}_p{i + 1}_{len(hits)}.png')
-                        pg.get_pixmap(matrix=pymupdf.Matrix(2.5, 2.5), clip=r).save(fn); h['crop'] = fn
+                        cfg.save_png(pg.get_pixmap(matrix=pymupdf.Matrix(2.5, 2.5), clip=r), fn); h['crop'] = fn
                 hits.append(h)
             # 1. PDF annotations (comments, ink, clouds, stamps)
             for a in pg.annots() or []:
@@ -130,6 +176,7 @@ def run():
                 if t in ('Link', 'Widget', 'Popup'): continue
                 add('annotation', a.rect, f'{t} annotation' + (f' by {info.get("title")}' if info.get('title') else '') + (f': "{info.get("content")[:200]}"' if info.get('content') else ''), annot_type=t)
             # 2. vector content: clouds, freehand, deltas, off-palette colour
+            for cr, nfr, cc in cloud_chains(cache[i]): add('revision_cloud', cr, f'cloud outline drawn as {nfr} separate scallops, colour {col(cc)}')
             off = collections.defaultdict(list)
             arects = [a.rect for a in (pg.annots() or [])]
             for p in cache[i]:
@@ -172,7 +219,7 @@ def run():
             for k, im in enumerate(imgs):
                 im = pymupdf.Pixmap(pymupdf.csRGB, im) if im.n != 3 or im.alpha else im
                 im.set_origin((k % 3) * w, (k // 3) * h); sheet.copy(im, im.irect)
-            fn = cfg.path('markups', f'contact_{safe(lab)}_p{s + 1}-{min(n, s + 6)}.png'); sheet.save(fn); contact.append(fn)
+            fn = cfg.path('markups', f'contact_{safe(lab)}_p{s + 1}-{min(n, s + 6)}.png'); cfg.save_png(sheet, fn); contact.append(fn)
         looked.append(dict(doc=lab, file=os.path.basename(f), pages=n, hits=sum(1 for h in hits if h['doc'] == lab), skipped=dict(skipped)))
     # ---- findings ------------------------------------------------------------------------------
     F = []

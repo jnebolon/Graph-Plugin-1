@@ -32,7 +32,7 @@ All four files live in the job folder root. The scripts read them; the user can 
   "tag_class_alias": {"LS": ["LSH","LS"]},             // tag prefix -> equipment-BOM prefixes
   "nets": {
     "pe_bars": ["X1","X2"], "dc_commons": ["E2","E3"], "ac_neutral_bars": ["E1"], "supply_tag": "SUPPLY",
-    "disconnect": "DIS1", "disconnect_load_pins": ["2","6","8"], "disconnect_line_pins": ["1","3","5","7"],
+    "disconnect": "DIS1", "disconnect_load_pins": ["2","6","8"], "disconnect_line_pins": ["1","3","5","7"],   // load pins: load side of the poles carrying LINE conductors only (not a switched neutral); they seed the AC line domain. roles.py proposes them from the drawing; the defaults suit a 4-pole switch with the neutral on 3/4
     "main_breaker": "CB1", "fuse_terminal_a": 0.25
   },
   "colours": {"PE": ["Green-Yellow"], "AC neutral": ["White"], "AC line": ["Black"], "DC 0V": ["WhiteBlue"], "DC +24V": ["Blue"]},
@@ -113,7 +113,7 @@ Default device categories by tag (build.py): `PLCn` controller, `DIn/DOn/AIn/AOn
   "findings": [
     {"panels": "all", "severity": "error", "category": "Field interface", "rule": "run_input_type",
      "device": "P-06",
-     "message": "P-06 <model>: the drawing switches +24 V into the pump's RUN terminals, but the control terminal block (doc 000702 p24) has only a STOP input for a dry contact rated 5 V / 2 mA, closed = stop. Wire a dry contact across 6/8 and invert the PLC logic.",
+     "message": "P-06 <model>: the drawing switches +24 V into the pump's RUN terminals, but the control terminal block (doc 000702 p25) has only a STOP input for a dry contact rated 5 V / 2 mA, closed = stop. Wire a dry contact across 6/8 and invert the PLC logic.",
      "status": "open"}
   ]
 }

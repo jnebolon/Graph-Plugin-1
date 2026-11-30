@@ -105,3 +105,13 @@ def missing_roles():
 
 def num(tag):
     m = re.search(r'(\d+)', tag or ''); return int(m.group(1)) if m else 0
+
+
+def save_png(pix, fn):
+    """Write a pymupdf Pixmap as PNG by overwriting the file in place.
+
+    Pixmap.save() deletes an existing file first, which fails in folders where the session may
+    write but not delete (e.g. a connected job folder before delete permission is granted)."""
+    with open(fn, 'wb') as fh:
+        fh.write(pix.tobytes('png'))
+    return fn

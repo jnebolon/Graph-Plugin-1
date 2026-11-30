@@ -213,7 +213,9 @@ def diff(a, b):
             add('review', 'breaker_diff', f'Same circuit, different protection: {a} {bn} {pn_} {rn:g} A vs {b} {bs} {ps_} {rs_:g} A (feeds {", ".join(sorted(dn & ds_))[:160]}). Check which one is right against the load (breaker_load / ptcb_load).')
     fa = {t for t, d in Da.items() if d['category'] in ('field_device', 'plc_io_module', 'relay', 'circuit_breaker', 'terminal_strip')}
     fb = {t for t, d in Db.items() if d['category'] in ('field_device', 'plc_io_module', 'relay', 'circuit_breaker', 'terminal_strip')}
-    add('info', 'structure_diff', f'Only in {a}: {", ".join(sorted(fa - fb, key=lambda t: (re.sub(r"\\d", "", t), cfg.num(t)))) or "none"}. Only in {b}: {", ".join(sorted(fb - fa, key=lambda t: (re.sub(r"\\d", "", t), cfg.num(t)))) or "none"}. Tag numbers of breakers and relays may differ for the same function, so compare by function, not tag.')
+    _k = lambda t: (re.sub(r"\d", "", t), cfg.num(t))
+    only_a = ", ".join(sorted(fa - fb, key=_k)) or "none"; only_b = ", ".join(sorted(fb - fa, key=_k)) or "none"
+    add('info', 'structure_diff', f'Only in {a}: {only_a}. Only in {b}: {only_b}. Tag numbers of breakers and relays may differ for the same function, so compare by function, not tag.')
     fam = []
     for t in sorted(set(Da) & set(Db), key=cfg.num):
         if Da[t]['category'] != 'terminal_strip': continue

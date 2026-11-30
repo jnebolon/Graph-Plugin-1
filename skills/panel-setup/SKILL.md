@@ -30,7 +30,7 @@ Load the `panel-review` skill first if it is not already loaded; its method rule
 
 6. **Parse the BOMs.** Run `scripts/bom_parts.py --job <folder>` (see "Running the scripts" in `panel-review`). It writes `_panel-review/work/parts_needed.csv`, grouped by supplier, with status MISSING / accessory / in library. If the BOM parser finds no rows, the BOM is not an E3 parts list; read it manually and write parts_needed.csv by hand.
 
-7. **Check what PDF Swallow already has.** For each MISSING part number call `check_bom` (or `search` by part number). Mark the ones already in the library and record their doc numbers in `datasheets.csv` (columns part_number, doc_number, file, status).
+7. **Check what PDF Swallow already has.** For each MISSING part number call `check_bom`. `check_bom` only matches extracted part numbers and file names, not part numbers assigned by hand, so it over-reports missing parts: for every part it reports missing, also call `list_documents` with `part_number`, and with a `filename` fragment (vendor prefix or part number), before counting it as missing. Mark the ones already in the library and record their doc numbers in `datasheets.csv` (columns part_number, doc_number, file, status).
 
 8. **Hand over.** Tell the user, in a few lines: panels in scope, documents found, how many parts need datasheets (by supplier), and that the next stage (`panel-parts`) gathers them. Save the survey and job.json to the job folder.
 

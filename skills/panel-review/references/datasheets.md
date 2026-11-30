@@ -48,7 +48,7 @@ Procedure per document:
 3. `assign_part_numbers` (manual) with the exact BOM ident and the real ordering variants; put the source page in the note.
 4. `set_primary_part_number` to the BOM ident.
 5. `remove_part_numbers` for junk.
-6. `check_bom` with the BOM idents to confirm. If a manual part number is not found by check_bom, report it with `report_issue`.
+6. `check_bom` with the BOM idents to confirm. check_bom ignores part numbers assigned by hand, so confirm those with `list_documents` (`part_number` filter); report with `report_issue` only if that fails too.
 
 Manual part numbers persist across reprocessing.
 

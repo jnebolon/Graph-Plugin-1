@@ -24,3 +24,11 @@ What went wrong on the first review (two sister panels, E3.series, about 40 shee
 - Asking "does it restart on reset?" and "does the E-stop really drop it?" for every load found the safety findings.
 - Comparing sister panels by function found protection differences on the same circuit.
 - A tabbed doc with IDs and a Status column was what the build engineer could act on.
+
+## Second job (test drive of 0.2.0)
+
+- **Revision clouds split into scallops.** Bluebeam/CAD P&IDs export a cloud as one tiny path per scallop, in black. The scan only looked for one closed many-arc path, so it reported "none found" while two clouds were on the P&ID. markups.py now also chains arc fragments into closed loops. Still skim every contact sheet: a scan that finds nothing is not proof.
+- **check_bom misses manual part numbers.** It reported 66 of 97 parts missing when most were in the library under part numbers assigned by hand. Confirm "missing" with `list_documents`.
+- **Python 3.12-only syntax broke the checks stage** on a computer with Python 3.10. Compile every script on the oldest supported Python before release.
+- **Overwriting images failed in a connected folder** without delete permission (pymupdf deletes before saving). Images are now written in place.
+- **Check the page you cite.** A carried-over finding cited the right document but the wrong page; re-read the page when re-using a finding on a new job.

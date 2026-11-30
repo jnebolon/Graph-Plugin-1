@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-11-30
+Fixes from the first full setup-to-report test drive.
+- deep.py: removed a backslash inside an f-string expression that is a SyntaxError before Python 3.12 (the checks stage failed on 3.10).
+- markups.py: detects revision clouds drawn as many separate scallop paths (Bluebeam/CAD P&IDs); on the reference job it finds the two clouds it missed, with no new false hits on schematics or BOMs.
+- Images (renders, markup crops, contact sheets) are written in place, so re-running a stage works in a connected folder without delete permission.
+- Setup/parts skills: confirm "missing" datasheets with list_documents, because check_bom ignores part numbers assigned by hand.
+- Docs: meaning of disconnect_load_pins (line poles only); corrected the EHE STOP-input page in the job-config example; Python version check; lessons from the second job.
+
 ## 0.2.0 — 2026-11-24
 - Markup scan of every job PDF (annotations, revision clouds and triangles, pen strokes, off-palette colour, scanned pages, hidden layers, markup words, revision blocks); always reported, including "none found".
 - Hard-coded job data moved to job.json / parts.json; job-specific prose findings moved to findings_manual.json.

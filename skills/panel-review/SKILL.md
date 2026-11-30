@@ -38,6 +38,8 @@ Needs Python 3.9+, `pymupdf` and `openpyxl`.
 1. Prefer the user's computer: with `device_bash`, check `python3 -c "import pymupdf, openpyxl"` in the connected folder. If it works, copy `scripts/` into `<job>/_panel-review/tools/` (one-time, small) and run there, so the drawings never leave the folder.
 2. If the computer has no Python or the packages cannot be installed, stage the drawings, BOMs and config files into the cloud workspace, run the scripts there with the job folder rebuilt under the working directory, then commit `_panel-review/deliver/*` and the config files back to the job folder.
 3. Pick one location per job and keep it; do not edit the same config file in both places.
+4. The scripts only overwrite their own outputs in place, so they do not need permission to delete files in the job folder. Ask for delete permission only if you must remove stale outputs.
+5. Check the Python version first (`python3 --version`); the scripts support 3.9 and later.
 
 ## Method rules (learned the hard way)
 

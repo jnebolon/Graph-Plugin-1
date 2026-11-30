@@ -22,5 +22,5 @@ if zone:
     clip = pymupdf.Rect(max(0, x0 - 120), max(0, y0 - 90), min(pg.rect.x1, x0 + 81.2 + 120), min(pg.rect.y1, y0 + 72 + 90))
 os.makedirs(cfg.path('render'), exist_ok=True)
 out = cfg.path('render', f'{panel}_s{sheet}' + (f'_{zone}' if zone else '') + '.png')
-pg.get_pixmap(matrix=pymupdf.Matrix(scale, scale), clip=clip).save(out)
+cfg.save_png(pg.get_pixmap(matrix=pymupdf.Matrix(scale, scale), clip=clip), out)
 print(out)

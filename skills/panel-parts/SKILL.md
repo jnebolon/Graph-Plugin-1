@@ -26,7 +26,7 @@ When the user says the uploads are processed:
    - `set_primary_part_number` to the BOM ident.
    - `remove_part_numbers` for junk the extractor promoted (connector types like RJ45, standards like UL61010-2-201, internal drawing codes, other vendors' parts in compatibility tables).
    Work hard on prefixes and suffixes the extractor drops (e.g. series prefixes, option codes). Search the document text for the full code before giving up.
-4. Re-check with `check_bom` on the BOM part numbers. If check_bom does not see a manual part number you just assigned, note it and call `report_issue`.
+4. Re-check with `check_bom` on the BOM part numbers. check_bom does not see part numbers assigned by hand (known limitation); confirm those with `list_documents` (`part_number` filter) instead. Call `report_issue` only if `list_documents` does not find them either.
 5. Update `datasheets.csv` (part_number, doc_number, file, status) for every BOM part number and equipment model, including aliases (BOM ident written without a hyphen, etc.). Record aliases in job.json `pn_aliases`.
 
 ## C. Build parts.json (datasheet facts)
