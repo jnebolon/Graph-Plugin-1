@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — 2026-12-02
+Spreadsheet BOMs.
+- bom.py: `parse_bom` picks a reader by file type. `.pdf` uses the E3 parts-list reader, unchanged. `.xlsx`, `.xlsm` and `.csv` use a new tabular reader that finds the header row by column aliases (Manufacturer Part Number / MPN / Ident-No., Quantity / Qty, Designator / RefDes / Device, …), skips `__*` sheets, blank and notes rows, splits designators on commas and spaces, drops a leading `!`, keeps the supplier part number as `supplier_pn`, and flags rows whose designator count differs from the quantity (`qty_mismatch`). All readers return the same row fields, so no downstream script changed.
+- job.json: optional per-panel `bom_columns`, `bom_sheet` and `bom_header_row` override the detection.
+- `bom.py <file>` prints the parsed rows of any supported BOM.
+- Docs: BOM formats in job-config.md, panel-setup survey and BOM step, README.
+
 ## 0.2.1 — 2026-11-30
 Fixes from the first full setup-to-report test drive.
 - deep.py: removed a backslash inside an f-string expression that is a SyntaxError before Python 3.12 (the checks stage failed on 3.10).

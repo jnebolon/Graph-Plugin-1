@@ -2,11 +2,11 @@
 
 A Cowork plugin for checking an industrial control-panel design before it is built. It reads the panel schematic PDFs and BOMs in a job folder on a connected drive, gets every datasheet into PDF Swallow with correct part numbers, builds a wire-by-wire graph of each panel, runs wiring, load, protection, safety and logic checks, and writes a tabbed Claude Doc for the build engineer plus a build/test pack in the job folder.
 
-Version 0.2.1 reads **Zuken E3.series** schematic PDFs. AutoCAD Electrical is planned.
+Version 0.3.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-list PDFs or spreadsheets (`.xlsx`, `.xlsm`, `.csv`). AutoCAD Electrical is planned.
 
 ## What you need
 
-- Claude desktop app with Cowork, and the job folder connected (the folder with the schematic PDFs and BOM PDFs).
+- Claude desktop app with Cowork, and the job folder connected (the folder with the schematic PDFs and BOMs).
 - The **PDF Swallow** connector set up in your organization. The plugin does not ship a connector; each organization connects its own.
 - Python 3.9+ with `pymupdf` and `openpyxl` on the computer that holds the folder (optional: without it the scripts run in Claude's cloud workspace and the results are copied back).
 
@@ -68,6 +68,7 @@ The first job (two sister panels, 40 sheets) re-run with this packaged version r
 
 ## Limits
 
-- E3.series PDFs only (vector content; scanned drawings do not work).
+- E3.series schematic PDFs only (vector content; scanned drawings do not work).
+- BOMs: E3 parts-list PDFs, or `.xlsx` / `.xlsm` / `.csv` tables whose header names a part-number column (accepted headers and job.json overrides: `skills/panel-review/references/job-config.md`, "BOM formats"). Reading a spreadsheet BOM does not extend the review beyond control panels.
 - Device interface checks depend on reading manuals; Claude records them in findings_manual.json and they need the same confirmation as computed findings.
 - Values marked estimate in parts.json have no datasheet behind them.

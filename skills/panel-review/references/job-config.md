@@ -13,7 +13,10 @@ All four files live in the job folder root. The scripts read them; the user can 
   "panels": {
     "<name>": {
       "schematic": "relative/path/panel_rev7.pdf",
-      "bom": "relative/path/panel_BOM_rev7.pdf",
+      "bom": "relative/path/panel_BOM_rev7.pdf",   // E3 parts-list PDF, or .xlsx / .xlsm / .csv (see "BOM formats")
+      "bom_sheet": "Parts",                     // tabular BOM only: sheet to read (name or 0-based index; optional)
+      "bom_header_row": 2,                      // tabular BOM only: 1-based row holding the column headers (optional)
+      "bom_columns": {"pn": "Order code", "qty": 3},   // tabular BOM only: field -> header text or 0-based column (optional)
       "pages": 19,                              // or a list of sheet numbers; omit for all pages
       "revision": "rev 7 as-built",
       "field_wiring": "relative/path/field_wiring.pdf",   // optional
@@ -64,6 +67,27 @@ All four files live in the job folder root. The scripts read them; the user can 
 ```
 
 Comments above are for this document only; job.json must be plain JSON.
+
+### BOM formats
+
+Every script reads a panel's `bom` through `parse_bom` (`scripts/bom.py`), which picks a reader by file extension and returns the same fields for each: `pos`, `qty`, `pn`, `desc`, `sup`, `designations`.
+
+- **`.pdf`**: an E3.series parts list with columns Pos., Amount, Ident-No., Description, Supplier, Device.
+- **`.xlsx`, `.xlsm`, `.csv`**: a table with one row per part. The reader scans the first 20 rows of each sheet for a header row, in sheet order, skipping sheets whose name starts with `__`, and reads the first sheet whose header it recognises. Header names are matched ignoring case, spacing and punctuation:
+
+  | Field | Accepted headers |
+  |---|---|
+  | `pn` (required) | Manufacturer Part Number, Mfr Part Number, Mfg Part Number, MPN, Part Number, Part No, Ident-No. |
+  | `qty` | Quantity, Qty, Amount |
+  | `designations` | Designator(s), Reference(s), RefDes, Ref Des, Device |
+  | `desc` | Description |
+  | `sup` | Manufacturer, Mfr, Mfg, Supplier |
+  | `pos` | Item #, Item, Item No, Pos.; when the column is missing or empty, the part's 1-based row number in the BOM |
+  | `supplier_pn` (extra) | Supplier Part Number 1, Supplier Part Number |
+
+  A header row needs `pn` plus `qty` or `designations`. Designators are split on commas and spaces, and a leading `!` (a bare-board or not-placed marker) is dropped. Rows with neither a part number nor a designator (blank lines, notes) are skipped. A row whose designator count differs from its quantity is kept and gets `qty_mismatch: true`; `python scripts/bom.py <file>` prints it as QTY MISMATCH.
+
+  When the headers are not recognised, set `bom_columns` on the panel, mapping a field to its header text or 0-based column number. Fields left out still use the list above. Add `bom_sheet` and `bom_header_row` if the reader picks the wrong sheet or row.
 
 Default device categories by tag (build.py): `PLCn` controller, `DIn/DOn/AIn/AOn` I/O module, `CBn` breaker, `Kn` relay, `PSn` supply, `Xn` terminal strip, `En` distribution block, `Fn` fuse, `SPDn`, `DISn`, `SWn` switch, `ETHn` router, `HMIn`, `PBn` pushbutton, `ACn` enclosure AC, `An` module, `ENCn` enclosure, `Cn` cable, `AA-nn` field device. Add `categories` for other schemes.
 
