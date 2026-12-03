@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 — 2026-12-02
+Board graphs from Altium schematics.
+- altium.py (new): reads a board's Altium `.SchDoc` sheets and writes `<board>_graph.json` in the panel graph format (devices by designator with pins, pin names and BOM data; nets as `REF:pin` sets named from power ports, net labels, ports or Altium-style defaults; no wires), `<board>_bom.json` in `parse_bom`'s row schema, and a self-check. Do-not-install parts (Comment text, overridable with `dni_regex`) and no-BOM component kinds are left off the BOM and listed with the reason.
+- Net identifier scope follows Altium's "Automatic" rule (hierarchical, flat or global), overridable with `net_scope`; coordinates are compared as exact integers.
+- Cross-checks: when a board names its `.NET` export (ACCEL ASCII, Protel 2 or classic Protel) or spreadsheet BOM, every net or BOM line that differs from the schematic is listed (`netlist_export_mismatch`, `bom_export_mismatch`).
+- Buses, harnesses, multichannel sheets and hidden pins are reported as `unsupported_feature` issues and mark the graph `incomplete`, instead of being joined wrongly.
+- job.json: a `boards` section beside `panels`. Panel checks, the viewer and the build/test pack cover panels only; `bom_parts.py` includes board parts in `parts_needed.csv`.
+- run_all.py: the graph stage runs altium.py (nothing to do when there are no boards).
+- A job with boards and no panels runs end to end: markups.py and cfg.py accept a job.json without `panels`, and build_pack.py skips when there are no panels. A name used for both a panel and a board is refused.
+- olefile 0.47 (BSD licence) is vendored in `scripts/olefile`, so reading `.SchDoc` files needs no extra install.
+- Docs: boards in job-config.md, panel-setup, panel-graph and README.
+
 ## 0.3.1 — 2026-12-02
 Windows-native Python no longer crashes on non-ASCII text.
 - run_all.py: child scripts run with `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8`, and their output is read as UTF-8. Previously a check message containing ≤, − or Ω made the stage fail on a cp1252 console. run_all's own output replaces characters the console cannot show instead of failing.

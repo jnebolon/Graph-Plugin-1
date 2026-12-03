@@ -91,6 +91,34 @@ Every script reads a panel's `bom` through `parse_bom` (`scripts/bom.py`), which
 
 Default device categories by tag (build.py): `PLCn` controller, `DIn/DOn/AIn/AOn` I/O module, `CBn` breaker, `Kn` relay, `PSn` supply, `Xn` terminal strip, `En` distribution block, `Fn` fuse, `SPDn`, `DISn`, `SWn` switch, `ETHn` router, `HMIn`, `PBn` pushbutton, `ACn` enclosure AC, `An` module, `ENCn` enclosure, `Cn` cable, `AA-nn` field device. Add `categories` for other schemes.
 
+### Boards (Altium schematics)
+
+A job can also list PCB assemblies drawn in Altium Designer, in a top-level `boards` section beside `panels`. Boards get a graph and a BOM only: no panel checks run on them, and the viewer and build/test pack cover panels only.
+
+```json
+"boards": {
+  "<name>": {
+    "schdoc": {"folder": "relative/path/board", "glob": "*.SchDoc"},   // or a list of .SchDoc files
+    "netlist": "relative/path/board/board.NET",   // Altium netlist export, ACCEL ASCII or Protel format (optional cross-check)
+    "bom": "relative/path/board/board BOM.xlsx",  // spreadsheet BOM export, read with parse_bom (optional cross-check)
+    "revision": "Rev A",                          // optional
+    "dni_regex": "\\b(DNI|DNP|DNF|NOT FITTED|NO POP)\\b",  // optional: Comment text that marks a do-not-install part (this is the default)
+    "net_scope": "hierarchical"                   // optional: hierarchical | flat | global; default follows Altium's "Automatic" rule
+  }
+}
+```
+
+`scripts/altium.py` (run by the graph stage) reads the `.SchDoc` files and writes `<name>_graph.json` in the panel graph format, `<name>_bom.json` and `<name>_selfcheck.json`.
+
+- **Devices**: one per designator. `category` comes from the designator prefix (R resistor, C capacitor, U ic, J connector …); `pins` are pin numbers, `functions` pin names, `sheets` the sheet file names; `pn`/`bom`/`in_bom` from the board BOM below.
+- **Nets**: `pins` as `REF:pin`, `wires` empty, and the net name in `signals` (and `name`). The name is a power port name, else a net label, else a port or sheet-entry name, else `Net<REF>_<pin>` from the first pin in natural order; when several names of one kind meet, the alphabetically first wins. Altium's project options can change its own choice (for example, it does not name nets from ports when port net names are turned off), so names may differ from Altium's export; connectivity does not.
+- **Connections** follow Altium's rules: a pin connects at its outer end; a pin joins a wire only at a wire vertex; a wire end or junction on another wire joins it; power ports join across all sheets. How net labels and ports reach other sheets follows the net identifier scope, chosen like Altium's "Automatic" setting: with sheet symbols and entries, *hierarchical* (labels and ports stay on their sheet, and a sheet entry joins the same-named port, ignoring case, in the sheet its symbol names); with ports but no entries, *flat* (same-named ports join across sheets); with neither, *global* (same-named net labels join across sheets). If the project uses a different scope, set `net_scope`. The scope used is recorded in `source.net_scope`. Graphical components are drawings and are left out.
+- **BOM** (`parse_bom` row schema plus `supplier_pn`): one line per Manufacturer Part Number parameter, with `desc` from the component description and `sup` from the Manufacturer parameter. A part is left off, and listed in `checks.bom_excluded` with the reason, when its Comment matches `dni_regex`, when its component kind is graphical, net tie (no BOM) or standard (no BOM), or when it has no Manufacturer Part Number. `bom_parts.py` includes board BOMs in `parts_needed.csv`.
+- **Cross-checks**: with `netlist` (ACCEL ASCII, Protel 2 or classic Protel format), `checks.netlist_export_mismatch` lists every net of two or more pins whose pin set differs from the export; a netlist the reader cannot parse adds the issue `netlist_format_unrecognised` instead. With `bom`, `checks.bom_export_mismatch` lists every line whose part number, quantity or designators differ. Empty lists mean the exports match the schematic; a difference usually means an export is out of date.
+- **Not handled yet**: buses and bus entries, signal harnesses, multichannel (repeated) sheet symbols and hidden pins. Each adds an `issues` entry `unsupported_feature`, and the graph gets `incomplete: true`; its nets may then be missing connections. A sheet entry with no same-named port in its sheet (or whose sheet is not listed in `schdoc`) adds `sheet_entry_unlinked` and also marks the graph incomplete.
+- A board and a panel cannot share a name (both would write `<name>_graph.json`).
+- `source` names the files and adds `kind: "board"` and `format: "altium-schdoc"`.
+
 ## parts.json
 
 ```json

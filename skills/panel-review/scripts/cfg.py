@@ -27,7 +27,10 @@ OUT = os.path.join(JOB, J.get('work_dir', '_panel-review/work'))
 DELIVER = os.path.join(JOB, J.get('deliver_dir', '_panel-review/deliver'))
 os.makedirs(OUT, exist_ok=True); os.makedirs(DELIVER, exist_ok=True)
 
-PANELS = list(J['panels'])
+PANELS = list(J.get('panels', {}))       # panel checks iterate PANELS only, so they never see boards
+BOARDS = list(J.get('boards', {}))       # PCB assemblies read from Altium .SchDoc files (altium.py): graph only
+if set(PANELS) & set(BOARDS):            # both would write <name>_graph.json
+    sys.exit(f'job.json: {sorted(set(PANELS) & set(BOARDS))} named as both a panel and a board; use distinct names.')
 NETS = J.get('nets', {})
 PE_BARS = set(NETS.get('pe_bars', []))
 DC_COMMONS = set(NETS.get('dc_commons', []))
@@ -44,6 +47,7 @@ SEV = {'error': 0, 'warning': 1, 'review': 2, 'info': 3}
 def path(*p): return os.path.join(OUT, *p)
 def job_path(p): return p if os.path.isabs(p) else os.path.join(JOB, p)
 def panel(p): return J['panels'][p]
+def board(b): return J['boards'][b]
 def role(p, key, default=None): return J['panels'][p].get(key, default)
 def load(name): return json.load(open(path(name), encoding='utf-8'))
 def dump(obj, name): json.dump(obj, open(path(name), 'w', encoding='utf-8'), indent=1, default=list)
