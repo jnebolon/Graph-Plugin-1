@@ -8,7 +8,7 @@ pos, qty, pn, desc, sup (strings) and designations (list of device tags), plus o
 Tabular rows also carry des (the raw designator cell), row (spreadsheet row number), supplier_pn when
 that column exists, and qty_mismatch: True when the designator count differs from the quantity.
 """
-import pymupdf,re
+import re
 import csv,os,sys
 
 TABULAR = ('.xlsx', '.xlsm', '.csv')
@@ -41,6 +41,7 @@ def parse_bom(path, columns=None, sheet=None, header_row=None):
 
 
 def _parse_e3_pdf(pdf):
+    import pymupdf      # only PDFs need it; spreadsheet BOMs work without pymupdf installed
     d=pymupdf.open(pdf)
     rows=[]
     for pg in d:
