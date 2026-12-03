@@ -13,7 +13,7 @@ Load the `panel-review` skill first if it is not already loaded; its method rule
 
 2. **Survey.** List the folder recursively (names, sizes, dates). Identify:
    - panel schematic PDFs (E3.series: large, many sheets, title block with drawing number and revision),
-   - panel BOM PDFs (E3 parts list with columns Pos., Amount, Ident-No., Description, Supplier, Device),
+   - panel BOMs: E3 parts-list PDFs (columns Pos., Amount, Ident-No., Description, Supplier, Device) or spreadsheet BOMs (`.xlsx`, `.xlsm`, `.csv`) with a part-number column,
    - field-wiring / interconnect documents, P&IDs, equipment BOM spreadsheets, specs, vendor datasheets already present, older revisions,
    - markup sources: files named redline, markup, marked, comments, RFI, as-built notes; scanned PDFs (pages with no text layer); photos of prints. List extra PDFs to scan for markups in job.json `markup_extra_docs`.
    Open the first page of each candidate PDF (text, not images) to confirm what it is. Write a short survey to `_panel-review/survey.md`: what each file is, which revision is current, anything missing.
@@ -28,7 +28,7 @@ Load the `panel-review` skill first if it is not already loaded; its method rule
 
 5. **Write job.json** in the job folder from `templates/job.template.json` (in the `panel-review` skill). Fill: job name, drawing number, panels (schematic, bom, revision, field_wiring if present), equipment_bom and pid if present, compare pairs. Leave the role tags (`safety_relay`, `bus_relay`, `nets`) for the graph stage, which proposes them from the drawing. Set `pages` to the schematic sheets only (layout and nameplate sheets at the end slow the extractor and add noise). Set `title_rect` by finding the sheet-title text box on page 1 (`page.get_text('words')` near the bottom-right title block).
 
-6. **Parse the BOMs.** Run `scripts/bom_parts.py --job <folder>` (see "Running the scripts" in `panel-review`). It writes `_panel-review/work/parts_needed.csv`, grouped by supplier, with status MISSING / accessory / in library. If the BOM parser finds no rows, the BOM is not an E3 parts list; read it manually and write parts_needed.csv by hand.
+6. **Parse the BOMs.** Run `scripts/bom_parts.py --job <folder>` (see "Running the scripts" in `panel-review`). It writes `_panel-review/work/parts_needed.csv`, grouped by supplier, with status MISSING / accessory / in library. The BOM reader (`parse_bom`) accepts E3 parts-list PDFs and `.xlsx` / `.xlsm` / `.csv` BOMs; for spreadsheets it finds the header row from the column names listed under "BOM formats" in `references/job-config.md`. If a spreadsheet BOM gives no rows, its headers were not recognised: set `bom_columns` (and `bom_sheet` / `bom_header_row` if needed) for that panel in job.json and re-run. Run `scripts/bom.py <bom file>` to see the parsed rows; note any row marked QTY MISMATCH (designator count differs from quantity) in the survey. If the BOM is in a format `parse_bom` does not recognise, read it manually and write parts_needed.csv by hand.
 
 7. **Check what PDF Swallow already has.** For each MISSING part number call `check_bom`. `check_bom` only matches extracted part numbers and file names, not part numbers assigned by hand, so it over-reports missing parts: for every part it reports missing, also call `list_documents` with `part_number`, and with a `filename` fragment (vendor prefix or part number), before counting it as missing. Mark the ones already in the library and record their doc numbers in `datasheets.csv` (columns part_number, doc_number, file, status).
 

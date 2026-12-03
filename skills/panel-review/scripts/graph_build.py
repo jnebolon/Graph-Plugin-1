@@ -44,7 +44,8 @@ def run(panel):
     if isinstance(pages, int): pages = list(range(1, pages + 1))
     bom = parse_bom(bomf)
     if not bom:
-        sys.exit(f'{panel}: no rows parsed from {bomf}. The BOM parser expects E3 columns Pos./Amount/Ident-No./Description/Supplier/Device.')
+        sys.exit(f'{panel}: no rows parsed from {bomf}. parse_bom reads an E3 parts-list PDF, or a .xlsx/.xlsm/.csv BOM whose header it recognises; '
+                 'for other headers set bom_columns for this panel in job.json (references/job-config.md, "BOM formats").')
     known = set(d for r in bom for d in r['designations'] if d and not d.isdigit())
     pns = set(r['pn'] for r in bom)
     res = [extract_page(doc[p - 1], p - 1, known, pns) for p in pages]
