@@ -160,6 +160,8 @@ def build(panel, wb):
     sheet(wb, f'{P}power-up + E-stop', ['Stage', 'Step', 'Tool', 'Result / reading', 'By / date'], [list(s[:2]) + [s[2], '', ''] for s in steps], [14, 110, 11, 22, 14])
 
 if __name__ == '__main__':
+    if not cfg.PANELS:                       # boards get a graph only; the build/test pack is for panels
+        print('build/test pack: no panels in job.json, skipped'); sys.exit(0)
     wb = Workbook(); wb.remove(wb.active)
     for p in cfg.PANELS: build(p, wb)
     out = os.path.join(cfg.DELIVER, 'build_test_pack.xlsx')

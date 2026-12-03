@@ -2,9 +2,9 @@
 
   python run_all.py [--job <folder>] [graph|checks|outputs|all]
 
-  graph    graph_build -> enrich -> validate (field wiring) -> markups (stage: /panel-graph)
-  checks   checks -> dschecks -> review -> deep (+ compare) -> collect   (stage: /panel-checks)
-  outputs  export CSVs -> viewer HTML -> build/test pack xlsx           (stage: /panel-report)
+  graph    graph_build -> altium (boards) -> enrich -> validate (field wiring) -> markups (stage: /panel-graph)
+  checks   checks -> dschecks -> review -> deep (+ compare) -> collect   (stage: /panel-checks; panels only)
+  outputs  export CSVs -> viewer HTML -> build/test pack xlsx           (stage: /panel-report; panels only)
   all      everything, in order (default)
 
 Needs Python 3.9+, pymupdf and openpyxl. Every script reads job.json and parts.json from the job
@@ -25,7 +25,7 @@ env = dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8')   # children wr
 if job: env['PANEL_JOB'] = os.path.abspath(job)
 stage = args[0] if args else 'all'
 STAGES = {
-    'graph': ['graph_build.py', 'enrich.py', 'validate.py', 'markups.py'],
+    'graph': ['graph_build.py', 'altium.py', 'enrich.py', 'validate.py', 'markups.py'],
     'checks': ['checks.py', 'dschecks.py', 'review.py', 'deep.py', 'collect.py'],
     'outputs': ['export.py', 'viewer.py', 'build_pack.py'],
 }

@@ -21,7 +21,7 @@ BLACKS = {(0.0, 0.0, 0.0)} | {tuple(c) for c in cfg.J.get('style_colours', [[0.0
 def docs():
     """Every PDF the job names, labelled by role."""
     out = []
-    for p, P in cfg.J['panels'].items():
+    for p, P in cfg.J.get('panels', {}).items():
         for k in ('schematic', 'bom', 'field_wiring'):
             if P.get(k): out.append((f'{p} {k.replace("_", " ")}', cfg.job_path(P[k]), P.get('pages') if k == 'schematic' else None))
     if cfg.J.get('pid', {}).get('file'): out.append(('P&ID', cfg.job_path(cfg.J['pid']['file']), None))
@@ -241,14 +241,14 @@ def run():
         msg = f'{lab}: revision block lists ' + (', '.join(f'rev {x["rev"]} {x["date"]}' for x in r['rows']) if r['rows'] else 'no revision rows') + (f'; text mentions {", ".join(r["mentions"])}' if r['mentions'] else '') + '.'
         sev = 'info'
         p = lab.split(' ')[0]
-        exp = str(cfg.J['panels'].get(p, {}).get('revision', ''))
+        exp = str(cfg.J.get('panels', {}).get(p, {}).get('revision', ''))
         m = re.search(r'\d+', exp)
         if 'schematic' in lab and m and allrev and allrev[-1] != m.group(0):
             sev = 'warning'; msg += f' job.json says {exp}, but the highest revision in the block is {allrev[-1]}: confirm which revision is being reviewed.'
         if 'schematic' not in lab and r['mentions'] and m:
             old = [x for x in r['mentions'] if re.search(r'\d+$', x) and re.search(r'\d+$', x).group(0) != m.group(0)]
             if old: sev = 'warning'; msg += f' It refers to {", ".join(old)} while the schematic under review is {exp}: this document may be out of date.'
-        F.append(dict(panels=[p] if p in cfg.J['panels'] else 'all', severity=sev, category='Markups', rule='revision_block', source='markups', message=msg))
+        F.append(dict(panels=[p] if p in cfg.J.get('panels', {}) else 'all', severity=sev, category='Markups', rule='revision_block', source='markups', message=msg))
     cfg.dump(dict(looked=looked, hits=hits, revision_blocks=revs, contact_sheets=contact), 'markups.json')
     cfg.dump(F, 'markups_findings.json')
     return looked, hits, contact
