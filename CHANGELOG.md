@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — 2026-12-02
+Windows-native Python no longer crashes on non-ASCII text.
+- run_all.py: child scripts run with `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8`, and their output is read as UTF-8. Previously a check message containing ≤, − or Ω made the stage fail on a cp1252 console. run_all's own output replaces characters the console cannot show instead of failing.
+- export.py: CSVs are written as UTF-8 with a BOM (`utf-8-sig`, so Excel shows the symbols), and the graph JSON as UTF-8. Previously a ≈ in a description stopped the outputs stage.
+- tools/package.py: reads plugin.json as UTF-8.
+
 ## 0.3.0 — 2026-12-02
 Spreadsheet BOMs.
 - bom.py: `parse_bom` picks a reader by file type. `.pdf` uses the E3 parts-list reader, unchanged. `.xlsx`, `.xlsm` and `.csv` use a new tabular reader that finds the header row by column aliases (Manufacturer Part Number / MPN / Ident-No., Quantity / Qty, Designator / RefDes / Device, …), skips `__*` sheets, blank and notes rows, splits designators on commas and spaces, drops a leading `!`, keeps the supplier part number as `supplier_pn`, and flags rows whose designator count differs from the quantity (`qty_mismatch`). All readers return the same row fields, so no downstream script changed its use of the rows. `pymupdf` is loaded only for PDF BOMs, so spreadsheet BOMs read without it.
