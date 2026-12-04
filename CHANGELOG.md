@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — 2026-12-03
+Folder intake: point setup at a folder, confirm what it found.
+- intake.py (new): `--folder <job>` walks the job folder (skipping `_panel-review/`) and writes `_panel-review/work/intake.json`. Every file gets a kind (Altium sheet, project, netlist and the Altium files nothing reads yet; BOM; E3 parts list; possible E3 schematic, a low-confidence heuristic with what it saw; other PDF; non-BOM spreadsheet or CSV; Visio; AutoCAD; image; other) and the reader that will handle it, or `none yet` and why. Nothing else in the folder changes.
+- Board grouping, strongest signal first: the `.PrjPcb` document list, the sheet hierarchy, the `.NET` by its ProjectName header or designator overlap, then the BOM by designator overlap with its P/N and Revision header as evidence. Every group lists its evidence. A board whose sheets repeat a designator is marked `conflict` with the designators; sheets that fit no group, are reachable from two top sheets, appear in two netlists, or are named by a sheet symbol but missing are listed as unplaced with the reason.
+- Panel grouping: a possible E3 schematic PDF and a BOM pair by shared drawing number or file-name stem; an ambiguous match stays unpaired.
+- `--write-job <job>` writes `boards` and `panels` entries to job.json for the groups marked `"confirmed": true` only. It refuses when nothing is confirmed, when a confirmed board still repeats a designator, or when an entry of the same name exists (unless `--replace`).
+- panel-setup steps 2–5: run intake, show the proposed groups, evidence, unplaced and unsupported files, confirm in one question, then write job.json; the E3 checks (CAD format, `pages`, `title_rect`) apply to confirmed panels.
+- Docs: intake.json in job-config.md, README.
+
 ## 0.4.0 — 2026-12-02
 Board graphs from Altium schematics.
 - altium.py (new): reads a board's Altium `.SchDoc` sheets and writes `<board>_graph.json` in the panel graph format (devices by designator with pins, pin names and BOM data; nets as `REF:pin` sets named from power ports, net labels, ports or Altium-style defaults; no wires), `<board>_bom.json` in `parse_bom`'s row schema, and a self-check. Do-not-install parts (Comment text, overridable with `dni_regex`) and no-BOM component kinds are left off the BOM and listed with the reason.
