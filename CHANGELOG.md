@@ -8,6 +8,7 @@ Folder intake: point setup at a folder, confirm what it found.
 - `--write-job <job>` writes `boards` and `panels` entries to job.json for the groups marked `"confirmed": true` only. It refuses when nothing is confirmed, when a confirmed board still repeats a designator, or when an entry of the same name exists (unless `--replace`).
 - panel-setup steps 2–5: run intake, show the proposed groups, evidence, unplaced and unsupported files, confirm in one question, then write job.json; the E3 checks (CAD format, `pages`, `title_rect`) apply to confirmed panels.
 - Docs: intake.json in job-config.md, README.
+- A boards-only job runs end to end without pymupdf: `graph_build.py`, `validate.py` and `markups.py` print "no panels in job.json, skipped" and exit before importing it. A job with panels and no pymupdf stops at the first stage that needs it with one line naming the package and the install command, not a traceback (new `cfg.skip_without_panels` and `cfg.require`). Panel behaviour with pymupdf installed is unchanged.
 
 ## 0.4.0 — 2026-12-02
 Board graphs from Altium schematics.

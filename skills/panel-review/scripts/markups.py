@@ -12,7 +12,8 @@ collect.py merges into the findings. A clean result is reported too ("looked, fo
 import re, sys, os, json, math, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cfg
-import pymupdf
+if __name__ == '__main__': cfg.skip_without_panels('markups.py')
+pymupdf = cfg.require('pymupdf')
 
 WORDS = re.compile(cfg.J.get('markup_word_regex',
     r'\b(DELETE[DS]?|REMOVE[DS]?|ADD(ED)?|HOLD|VERIFY|TBD|TBC|FIELD\s+CHANGE|RED[\s-]?LINE[DS]?|MARK[\s-]?UP|REVISED|CHANGED?|CORRECT(ED|ION)|WAS\b|NOW\b|SEE\s+MARKUP|CLOUD(ED)?|PER\s+(RFI|EMAIL|FIELD))\b'), re.I)
