@@ -119,6 +119,62 @@ A job can also list PCB assemblies drawn in Altium Designer, in a top-level `boa
 - A board and a panel cannot share a name (both would write `<name>_graph.json`).
 - `source` names the files and adds `kind: "board"` and `format: "altium-schdoc"`.
 
+## intake.json
+
+`scripts/intake.py --folder <job>` writes `_panel-review/work/intake.json`: what every file in the job folder is, and the panels and boards it proposes. It changes nothing else in the folder and skips `_panel-review/`. Re-running it overwrites the file, including any edits.
+
+```json
+{
+  "schema": "panel-review-intake/1",
+  "folder": "<absolute path of the job folder>",
+  "groups": [
+    {
+      "name": "ctrl-board",                     // suggested: short, lowercase, unique; becomes the job.json key
+      "kind": "board",                          // board | panel
+      "status": "ok",                           // ok | conflict (designators repeated across the group's sheets)
+      "confirmed": false,                       // set to true only after the user confirms the group
+      "members": [{"path": "boards/top.SchDoc", "role": "schematic sheet"}],
+      "evidence": ["sheet hierarchy: top sheet Top Sheet.SchDoc reaches ..."],
+      "clashes": {"C1": ["a.SchDoc", "b.SchDoc"]},  // only when status is conflict
+      "revision": "A"
+    }
+  ],
+  "unplaced": [{"path": "x.SchDoc", "reason": "..."}],   // a missing child sheet has "missing" (the name its parent uses) instead of "path"
+  "unsupported": [{"path": "wiring.vsdx", "kind": "Visio drawing", "reader": "none yet: no Visio reader"}],
+  "files": [{"path": "...", "size": 1234, "kind": "...", "reader": "..."}]
+}
+```
+
+**Kinds and readers.** Each file gets a `kind` and a `reader`: the script that reads it, `none: ...` for reference documents the plugin does not need to read, or `none yet: <reason>` for a format no reader handles yet (those are also listed in `unsupported`).
+
+| Kind | Test | Reader |
+|---|---|---|
+| Altium schematic sheet | `.SchDoc` | altium.py (as a board sheet) |
+| Altium project | `.PrjPcb` | intake.py (its document list groups the sheets) |
+| Altium netlist | `.NET` that altium.py's netlist reader parses | altium.py (netlist cross-check) |
+| Altium PCB layout, libraries, output job, draftsman | `.PcbDoc`, `.SchLib`, `.PcbLib`, `.OutJob`, `.PCBDwf` … | none yet |
+| BOM | `.xlsx`, `.xlsm`, `.csv` that `parse_bom` reads with rows | bom.py (parse_bom) |
+| E3 parts-list PDF | page 1 has the Pos. / Amount / Ident-No. header and `parse_bom` reads rows | bom.py (parse_bom) |
+| possible E3 schematic PDF | `confidence: low`; `saw` lists the signs: E3 or Zuken as the PDF creator, or blue strokes and 9×9 shapes on page 1; at least 2 pages | graph_build.py, once Claude confirms it on a rendered page |
+| image-only PDF | no text on the first two pages | none yet (scan or hand-drawn) |
+| other PDF | anything else; `note` flags Altium prints, markup-like names and datasheet-like documents | none: reference document |
+| spreadsheet or CSV (not a BOM) | no BOM header row found | none |
+| Visio drawing, AutoCAD drawing | `.vsd(x)`, `.dwg`, `.dxf` | none yet |
+| image | `.png`, `.jpg`, `.tif` … | none yet (scan or hand-drawn) |
+| panel-review job file, other | job.json, parts.json …; everything else | the plugin scripts; none |
+
+**Board grouping**, strongest signal first. Each step's finding is written to `evidence`.
+1. A `.PrjPcb` claims the `.SchDoc` files listed in its `[DocumentN]` sections. A sheet listed by two projects is unplaced.
+2. The remaining sheets are grouped by hierarchy: a sheet no other sheet names is a top sheet, and its group is every sheet its sheet symbols reach. A child is looked for only in its parent's folder (a same-named sheet elsewhere may belong to another board). A sheet reached from two top sheets is unplaced, and so are a child file that a sheet symbol names but the folder lacks, and sheets whose links form a loop with no top sheet.
+3. A `.NET` joins the project its header's `ProjectName` names; else the board whose designators it overlaps best (Jaccard overlap at least 0.6, and 0.2 ahead of the next board). Sheets that no hierarchy joined become a flat board around the netlist that holds at least 90% of their designators. A sheet whose designators are in two netlists is unplaced. One whose designators are in a board's netlist but which no sheet of that board names is unplaced as a possibly renamed child.
+4. Sheets still left in a folder that holds no other board are proposed together, with evidence saying the folder is the only link. A single leftover sheet with ports is unplaced as a possible child whose parent is missing.
+5. A BOM joins the board it overlaps best by designators, with the same thresholds. The `P/N:` and `Revision:` cells above its header row are quoted as evidence, and the revision is used for the board.
+6. Every board is checked for designators repeated across its sheets. The only allowed repeat is a multi-part component with each part on one sheet (U1 part A here, part B there). A repeat marks the board `conflict`.
+
+**Panel grouping.** A possible E3 schematic PDF and a BOM not taken by a board pair when they share a drawing number (in the file names or on page 1) or the same file-name stem once words such as BOM, parts list and schematic are removed. A schematic or BOM with no match, or with more than one, is left unplaced.
+
+**`intake.py --write-job <job>`** reads intake.json and adds a job.json entry for each group with `"confirmed": true`: a `boards` entry (`schdoc` as a list of sheets, `netlist`, `bom`, `revision`) or a `panels` entry (`schematic`, `bom`, `revision`), with paths relative to the job folder. A new job.json starts from `templates/job.template.json`. It refuses, and writes nothing, when no group is confirmed, when a confirmed board's sheets repeat a designator, when a member file is missing, or when job.json already has a panel or board of that name (unless `--replace`). Panel settings such as `pages` and `title_rect` are added afterwards (panel-setup step 5).
+
 ## parts.json
 
 ```json

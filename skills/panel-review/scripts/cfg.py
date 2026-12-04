@@ -44,6 +44,20 @@ COLOURS = J.get('colours', {'PE': ['Green-Yellow'], 'AC neutral': ['White'], 'AC
                             'DC 0V': ['WhiteBlue'], 'DC +24V': ['Blue']})
 SEV = {'error': 0, 'warning': 1, 'review': 2, 'info': 3}
 
+def skip_without_panels(script):
+    """Exit 0 with one line when the job has no panels: the panel stages need pymupdf, a boards-only job does not."""
+    if not PANELS:
+        print(f'{script}: no panels in job.json, skipped'); sys.exit(0)
+
+def require(module, package=None):
+    """Import a package a stage needs, or exit with one line naming it and how to install it (no traceback)."""
+    import importlib
+    try:
+        return importlib.import_module(module)
+    except ImportError:
+        sys.exit(f'{os.path.basename(sys.argv[0])}: the Python package {package or module} is not installed; '
+                 f'install it with: python -m pip install {package or module}')
+
 def path(*p): return os.path.join(OUT, *p)
 def job_path(p): return p if os.path.isabs(p) else os.path.join(JOB, p)
 def panel(p): return J['panels'][p]

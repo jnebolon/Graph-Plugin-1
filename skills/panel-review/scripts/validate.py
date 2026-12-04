@@ -1,5 +1,7 @@
 import json,sys,os,collections,re; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import cfg
+if __name__=='__main__' and not sys.argv[1:]: cfg.skip_without_panels('validate.py')
+cfg.require('pymupdf')
 from fieldwiring import parse_fw
 def validate(panel, fwpdf):
     g=cfg.load(f'{panel}_graph.json')

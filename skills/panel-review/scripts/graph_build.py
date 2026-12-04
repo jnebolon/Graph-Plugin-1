@@ -10,7 +10,8 @@ self-check summary. Outputs in the work folder: <panel>_pages.json, <panel>_grap
 import sys, os, re, json, math, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cfg
-import pymupdf
+if __name__ == '__main__' and not sys.argv[1:]: cfg.skip_without_panels('graph_build.py')
+pymupdf = cfg.require('pymupdf')
 from extract import extract_page
 from bom import parse_bom
 import build as B
