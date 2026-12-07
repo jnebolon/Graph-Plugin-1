@@ -2,7 +2,7 @@
 
 A Cowork plugin for checking an industrial control-panel design before it is built. It reads the panel schematic PDFs and BOMs in a job folder on a connected drive, gets every datasheet into PDF Swallow with correct part numbers, builds a wire-by-wire graph of each panel, runs wiring, load, protection, safety and logic checks, and writes a tabbed Claude Doc for the build engineer plus a build/test pack in the job folder.
 
-Version 0.5.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-list PDFs or spreadsheets (`.xlsx`, `.xlsm`, `.csv`). It also builds a connection graph and BOM for PCB assemblies from **Altium** schematic sheets (`.SchDoc`), listed under `boards` in job.json; boards get the graph and the datasheet list only, no checks. AutoCAD Electrical is planned. Setup classifies every file in the folder, proposes the panels and boards it finds with the evidence for each, and writes job.json only for the groups you confirm; files no reader handles yet (Visio, AutoCAD, scans) are listed, not skipped.
+Version 0.6.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-list PDFs or spreadsheets (`.xlsx`, `.xlsm`, `.csv`). It also builds a connection graph and BOM for PCB assemblies from **Altium** schematic sheets (`.SchDoc`), listed under `boards` in job.json; boards get the graph and the datasheet list only, no checks. AutoCAD Electrical is planned. Setup classifies every file in the folder, proposes the panels and boards it finds with the evidence for each, and writes job.json only for the groups you confirm; files no reader handles yet (Visio, AutoCAD, scans) are listed, not skipped.
 
 ## What you need
 
@@ -16,7 +16,7 @@ Version 0.5.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-lis
 |---|---|---|
 | `panel-review` | "review the panel design in this folder" | The method; runs the stages below in order and resumes where a job left off |
 | `panel-setup` | "set up a panel review" | Classifies every file, proposes panels and boards for you to confirm, writes job.json, lists parts needing datasheets |
-| `panel-parts` | "get the datasheets", "the datasheets are uploaded" | Downloads datasheets, hands them over for upload, fixes PDF Swallow part numbers, builds parts.json |
+| `panel-parts` | "get the datasheets", "the datasheets are uploaded" | Checks what PDF Swallow really covers, downloads and verifies missing datasheets, hands them over for upload, fixes PDF Swallow part numbers, builds parts.json |
 | `panel-graph` | "build the panel graph" | Extracts the schematics, self-checks, proposes role tags, compares field-wiring documents |
 | `panel-checks` | "run the checks", "find logic faults" | Computed checks plus the manual datasheet-interface review, confirmed on the rendered sheets |
 | `panel-report` | "write up the review" | Tabbed Claude Doc, build/test pack, design-checks CSV, graph viewer |

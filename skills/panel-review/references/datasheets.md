@@ -8,6 +8,28 @@
 
 Confirm the exact order code on the document. Families often have a voltage or frequency variant (e.g. a 230 V / 50 Hz pump sheet when the panel feeds 120 V / 60 Hz).
 
+## Which parts need one
+
+- **Panels:** every BOM part the checks use.
+- **Boards:** active parts are required: ICs, connectors, diodes, LEDs, crystals and everything else. Resistors, capacitors, ferrite beads (`R`, `C`, `FB`), test points, fiducials, mounting holes and the bare board are optional: listed, fetched only when the user asks. `ds_coverage.py` decides by designator prefix; job.json `datasheet_need` changes the prefixes (`references/job-config.md`).
+
+## Is it the right datasheet?
+
+A datasheet, downloaded or already in PDF Swallow, counts for a BOM part only with one of these verdicts (`scripts/ds_verify.py` applies them to a PDF; apply the same rules by hand when reading a document in PDF Swallow):
+
+| Verdict | Meaning | Action |
+|---|---|---|
+| `exact` | The full ordering code appears on page 1–2 or an ordering page. | Keep. |
+| `decoded` | The family or series name appears there, and an ordering-code or part-numbering page of the same family accounts for every remaining part of the code (package, value, tolerance, temperature, packing). | Keep; note the ordering page. |
+| `family-only` | The family name appears, but nothing explains the suffix. | Ask the user. |
+| `wrong` | The document is about another part: a different model of the family (QX32A105 for a QX32A115), or the code appears only as a mention (a related-parts table, an application note recommending it, a table of contents). | Drop; find the right one. |
+| `unreadable` | No text layer (a scan). | Read the ordering page by eye. |
+
+- **PDF Swallow's "found" is a claim.** A library match counts as covered without checking only when the document's own primary part number equals the BOM part number, ignoring case, spaces and hyphens. Every other match (content, filename, another variant) is checked by these rules first. A wrong datasheet poisons every later check.
+- **Decoding by hand.** Find the ordering-code page ("Ordering information", "Part numbering", "Global part number", "Options and part identification", "Orderable part number"). Split the code at letter/digit changes and separators. Each piece after the family name should be defined there ("R = 64 pins", "T: 3k pcs / reel", "07 = 7 inch reel"). A value piece (`4K99`, `4R7`, `12.000`) is covered by the page's value rule ("letter R/K/M is the decimal point").
+- **Note on the manifest:** preliminary, advance-information, draft and not-recommended-for-new-designs markings, and the document revision or date.
+- **Distributor codes are hints.** A supplier part number in the BOM (a distributor's code) helps find the manufacturer's product page. Download from the manufacturer.
+
 ## Downloading
 
 Vendor sites usually need a real browser session. Use the in-app browser:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — 2026-12-07
+Datasheet coverage and verification.
+- ds_coverage.py (new): reads every panel and board BOM, plus the `check_bom` reply and optional `list_documents` replies that Claude saves in the work folder, and writes `datasheet_status.csv`. Each part number gets `need` (required or optional) and `library` (covered, check, missing or unchecked), with the matched documents and the library's primary part number. A match counts as covered only when the document's own primary part number equals the BOM part number, ignoring case, spaces and hyphens. Content, filename and variant matches are `check`.
+- Board parts: actives are required. Resistors, capacitors, ferrite beads, test points, fiducials, mounting holes and the bare board are optional. The designator prefixes can be overridden with job.json `datasheet_need`.
+- ds_verify.py (new): checks a downloaded PDF against a part number and gives one of `exact`, `decoded`, `family-only`, `wrong` or `unreadable`. It quotes page evidence, and reports whether the manufacturer is named, the document revision or date, and any preliminary, draft, obsolete or not-recommended marking. `decoded` needs the family stem on page 1–2 or an ordering page, and an ordering page of that family that accounts for every remaining piece of the code. The segmentation rule is generic, with no vendor tables. A code met only in a related-parts table, an application note or a table of contents is `wrong`. `--manifest specs/manifest.csv` writes `verdict` and `evidence` into the manifest.
+- panel-parts section A: coverage first (check_bom and list_documents saved, then ds_coverage.py); `check` rows confirmed in PDF Swallow by the same verdicts; required missing parts found on the manufacturer's site, downloaded and verified; hand-over table and upload request. Section B's re-check uses the same rules.
+- Docs: verdict rules and board need in references/datasheets.md, `datasheet_need` and datasheet_status.csv in job-config.md, README.
+
 ## 0.5.0 — 2026-12-03
 Folder intake: point setup at a folder, confirm what it found.
 - intake.py (new): `--folder <job>` walks the job folder (skipping `_panel-review/`) and writes `_panel-review/work/intake.json`. Every file gets a kind (Altium sheet, project, netlist and the Altium files nothing reads yet; BOM; E3 parts list; possible E3 schematic, a low-confidence heuristic with what it saw; other PDF; non-BOM spreadsheet or CSV; Visio; AutoCAD; image; other) and the reader that will handle it, or `none yet` and why. Nothing else in the folder changes.
