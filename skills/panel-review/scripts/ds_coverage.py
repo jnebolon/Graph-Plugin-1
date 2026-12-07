@@ -1,6 +1,8 @@
 """Datasheet coverage: which BOM parts PDF Swallow really covers, and which still need a datasheet.
 
-    python ds_coverage.py [--job <folder>]
+    python ds_coverage.py [--job <folder>] [--stems]
+
+--stems prints, for every part still missing, the family stems to search PDF Swallow by (see stems()).
 
 Scripts cannot call PDF Swallow, so Claude makes the calls and saves the results in the work folder:
   check_bom.json        the result of check_bom over the job's BOM part numbers, saved as returned
@@ -8,7 +10,9 @@ Scripts cannot call PDF Swallow, so Claude makes the calls and saves the results
                         "match_method"}]}); several results may be saved as a list of such objects.
   list_documents.json   optional: {"<part number>": ["<list_documents result text>", ...]}, the replies of
                         list_documents(part_number=...) and list_documents(filename=...) for parts check_bom
-                        reported missing. Lines read: "[000123] file.pdf — <primary part#> | 12p | complete".
+                        reported missing, by full code and by family stem, saved under the BOM part number.
+                        Lines read: "[000123] file.pdf — <primary part#> | 12p | complete"; the manual-assignment
+                        mark (" ✓") after the primary is ignored.
 
 Reads every panel BOM (parse_bom) and board BOM (altium.board_rows) and writes
 <work>/datasheet_status.csv, one row per part number:
@@ -19,7 +23,7 @@ Reads every panel BOM (parse_bom) and board BOM (altium.board_rows) and writes
                     (compared ignoring case, spaces and hyphens);
            check    a document was matched some other way (content, file name, a different variant):
                     confirm it in PDF Swallow before relying on it;
-           missing  no document;
+           missing  no document, by full code or by family stem;
            unchecked  the part number is not in check_bom.json (run check_bom on it).
 A library match is a claim until the document's own part number is the BOM's; "check" rows are
 confirmed by reading the document (panel-parts skill, section A).
@@ -110,6 +114,43 @@ def load_check_bom(fn):
 LINE = re.compile(r'\[(\d+)\]\s+(.+?)\s+—\s+(.+?)\s*(?:\||$)', re.M)
 
 
+MARK = re.compile(r'\s*[✓✔]\s*$')   # PDF Swallow's manual-assignment mark after a primary part number
+
+
+def primary(text):
+    """The primary part number from a list_documents line field: '' for 'no part#', without the ✓ mark."""
+    p = MARK.sub('', text.strip())
+    return '' if p.lower() == 'no part#' else p
+
+
+def stems(pn, minimum=4):
+    """Family stems to search the library by when the full ordering code finds nothing, longest first.
+
+    Datasheets are filed under a family or series name; BOMs carry the full ordering code with package,
+    value, temperature and packing suffixes. The rule is generic (no vendor tables):
+      1. The base is the code up to the first character other than a letter, digit or hyphen
+         (an underscore, '#', '.', '(', '/' ...: these start packing, reel or value suffixes).
+      2. Cut the base before each hyphen; the base itself is a stem too.
+      3. Inside the first hyphen segment (the leading alphanumeric run), cut after each run of digits
+         that letters follow (LT1994|CMS8, STM32|F401|RBT6).
+    A stem is dropped when it is the full code itself, shorter than `minimum` characters, only digits,
+    or ends in a hyphen segment of only digits (a value or quantity: ABS07-32 of ABS07-32.768KHZ).
+    """
+    code = re.sub(r'\s+', '', str(pn or ''))
+    code = re.sub('[' + re.escape(DASHES) + ']', '-', code)
+    base = re.match(r'[A-Za-z0-9-]*', code).group(0).strip('-')
+    segs = base.split('-')
+    cands = ['-'.join(segs[:i]) for i in range(1, len(segs) + 1)]
+    head = segs[0]
+    cands += [head[:i] for i in range(1, len(head)) if head[i - 1].isdigit() and head[i].isalpha()]
+    out = set()
+    for c in cands:
+        if (c and c.upper() != code.upper() and len(c) >= minimum and not c.isdigit()
+                and not c.split('-')[-1].isdigit()):
+            out.add(c)
+    return sorted(out, key=lambda c: (-len(c), c))
+
+
 def load_list_documents(fn):
     """{normalised part number: [(doc number, file, primary or '')]} from saved list_documents replies."""
     if not os.path.exists(fn): return {}
@@ -117,7 +158,7 @@ def load_list_documents(fn):
     for pn, replies in json.load(open(fn, encoding='utf-8')).items():
         for t in (replies if isinstance(replies, list) else [replies]):
             for m in LINE.finditer(str(t)):
-                prim = '' if m.group(3).strip().lower() == 'no part#' else m.group(3).strip()
+                prim = primary(m.group(3))
                 if (m.group(1), m.group(2), prim) not in out[norm(pn)]: out[norm(pn)].append((m.group(1), m.group(2), prim))
     return out
 
@@ -158,6 +199,7 @@ def run():
 
 
 if __name__ == '__main__':
+    show_stems = '--stems' in sys.argv
     rows, out = run()
     c = collections.Counter(r['library'] for r in rows)
     print('library:', ', '.join(f'{k} {c[k]}' for k in ('covered', 'check', 'missing', 'unchecked') if c[k]))
@@ -166,3 +208,8 @@ if __name__ == '__main__':
             pns = [r['part_number'] for r in rows if r['library'] == lib and r['need'] == need]
             if pns: print(f'{lib} + {need} ({len(pns)}): {", ".join(pns)}')
     print('wrote', out)
+    if show_stems:
+        print('family stems for missing parts (search list_documents by part_number and filename, longest first):')
+        for r in rows:
+            if r['library'] == 'missing':
+                print(f"  {r['part_number']} ({r['need']}): {', '.join(stems(r['part_number'])) or '(none)'}")

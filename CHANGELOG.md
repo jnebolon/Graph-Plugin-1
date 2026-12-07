@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1 — 2026-12-07
+A part is not missing until the library has been searched by its family name.
+- ds_coverage.py `--stems`: for every part still `missing`, prints search stems, longest first, cut generically at hyphens, at the end of the leading run of letters, digits and hyphens (underscore, `#`, `.`, `(` and the like start packing, reel or value suffixes), and after each digit run inside the first segment. No stem is shorter than 4 characters, only digits, or ends in an all-digit segment. No vendor tables.
+- ds_coverage.py: the manual-assignment mark (` ✓`) after a primary part number in `list_documents` replies is ignored when comparing. A family hit stays `check`; only a primary equal to the BOM part number is `covered`.
+- panel-parts section A, step 1: after `check_bom`, run `ds_coverage.py --stems`, search `list_documents` by `part_number` and `filename` for each stem until something is found, save every reply under the BOM part number, then re-run `ds_coverage.py`. Only parts still missing go to download.
+- references/datasheets.md: datasheets are often filed under the family name.
+
 ## 0.6.0 — 2026-12-07
 Datasheet coverage and verification.
 - ds_coverage.py (new): reads every panel and board BOM, plus the `check_bom` reply and optional `list_documents` replies that Claude saves in the work folder, and writes `datasheet_status.csv`. Each part number gets `need` (required or optional) and `library` (covered, check, missing or unchecked), with the matched documents and the library's primary part number. A match counts as covered only when the document's own primary part number equals the BOM part number, ignoring case, spaces and hyphens. Content, filename and variant matches are `check`.
