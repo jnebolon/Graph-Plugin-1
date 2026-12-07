@@ -214,6 +214,31 @@ A job can also list PCB assemblies drawn in Altium Designer, in a top-level `boa
 
 `part_number, doc_number, file, status` — one row per part number per document. `status` is `in library` or `not uploaded`. A part number may have several documents (datasheet, manual, product data).
 
+## Datasheet coverage (ds_coverage.py)
+
+`scripts/ds_coverage.py` reads every panel and board BOM, plus two files Claude saves from PDF Swallow in the work folder, and writes `_panel-review/work/datasheet_status.csv`.
+
+- **`check_bom.json`**: `check_bom`'s reply as returned, or a list of replies: `{"results": [{"ipn", "found", "documents": [{"doc_id", "filename", "part_number"}], "match_method"}]}`. When several replies name a part, a found result wins over a missing one. A hand-written summary is also read: `{"found": {"<match_method>": [part numbers] or {part number: "<doc number> <file>, primary <part number>"}}, "missing": [...]}`. Parts under `part_number_exact` are taken as matched on the document's primary part number. Prefer saving the replies as returned.
+- **`list_documents.json`** (optional): `{"<part number>": ["<list_documents reply text>", ...]}` for parts check_bom reported missing. Lines of the form `[000123] file.pdf — <primary part#> | 12p | complete` are read.
+
+`datasheet_status.csv` has these columns:
+
+| Column | Meaning |
+|---|---|
+| `part_number`, `manufacturer`, `supplier_pn`, `designators`, `used_in` | From the BOMs. |
+| `need` | `required` or `optional` (below). |
+| `library` | `covered`: a document's own primary part number equals the BOM part number, ignoring case, spaces and hyphens. `check`: matched some other way; confirm by the rules in `references/datasheets.md`. `missing`: no document. `unchecked`: not in check_bom.json. |
+| `doc_numbers`, `files`, `match_method`, `library_primary` | The matched documents, how they were matched, and their primary part numbers. |
+
+**Which board parts need a datasheet.** Every panel part is required. A board part is optional when every one of its designator prefixes (the leading letters, so `R12` → `R`) is an optional prefix and none is a required one. Override the prefixes in job.json:
+
+```json
+"datasheet_need": {
+  "board_optional_prefixes": ["R", "C", "FB", "TP", "FID", "MH", "H", "PCB"],   // these are the defaults
+  "board_required_prefixes": []                                              // always required, even if listed above
+}
+```
+
 ## findings_manual.json
 
 ```json
