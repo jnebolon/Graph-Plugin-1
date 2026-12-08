@@ -1,6 +1,6 @@
 ---
 name: pcb-graph
-description: Builds the board graph (board-graph/builds.json) for a PCB bundle from its Altium .SchDoc sheets, netlist and BOM, cross-checks the three, and compares the new build with the last one. Also gets missing datasheets into PDF Swallow the way panel-parts does. Graph only; design findings are a separate step. Use when the user says "build the board graph for this PCB", "make a new build", "rebuild the PCB graph", "/pcb-graph", or points at a PCB bundle folder (SchDocs, .NET, BOM, schematic PDF).
+description: Builds the board graph (board-graph/builds.json) for a PCB bundle from its Altium .SchDoc sheets (netlist and BOM optional, cross-checked when present), and compares the new build with the last one. Also gets missing datasheets into PDF Swallow the way panel-parts does. Graph only; design findings are a separate step. Use when the user says "build the board graph for this PCB", "make a new build", "rebuild the PCB graph", "/pcb-graph", or points at a PCB bundle folder (SchDocs, .NET, BOM, schematic PDF).
 ---
 
 # PCB board graph
@@ -20,7 +20,7 @@ Without a netlist, nets are named the way Altium names them (power port, net lab
 
 ## Steps
 
-1. **Find the bundles.** In the folder the user names (or the connected folder, e.g. `pcbbundles`), a bundle is a folder with `.SchDoc` files and a `.NET`. `board_viewer.py <folder> --list` names the ones that have no board graph yet.
+1. **Find the bundles.** In the folder the user names (or the connected folder, e.g. `pcbbundles`), a bundle is a folder with `.SchDoc` files (a `.NET` and BOM are optional). `board_viewer.py <folder> --list` names the ones that have no board graph yet.
 
 2. **Run on the user's computer.** With `device_bash`, check `python3 -c "import openpyxl"`. Copy the plugin's `skills/panel-review/scripts/` folder into `<folder>/_board-viewer/tools/`, skipping files that are already the same. Then, from the folder:
    ```
@@ -52,8 +52,8 @@ Recorded when the graph is built, so you know the three sources agree. They are 
 
 | Rule | Severity | Meaning |
 |---|---|---|
-| `netlist_schdoc_mismatch` | error | a net's pins differ between the netlist and the SchDoc sheets (build marked incomplete) |
-| `netlist_part_not_in_schdoc` | error | a netlist designator is on no sheet (build marked incomplete) |
+| `netlist_schdoc_mismatch` | error (netlist present) | a net's pins differ between the netlist and the SchDoc sheets (build marked incomplete) |
+| `netlist_part_not_in_schdoc` | error (netlist present) | a netlist designator is on no sheet (build marked incomplete) |
 | `bom_designator_not_in_schematic` | warning | the BOM lists a designator that is not drawn |
 | `bom_part_number_differs` | warning | BOM part number differs from the part's Manufacturer Part Number |
 | `bom_quantity_mismatch` | warning | quantity differs from the designator count on a BOM line |
