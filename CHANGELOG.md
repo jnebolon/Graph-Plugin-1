@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0 — 2026-12-08
+panel-setup splits a folder that holds several boards, or boards and panels, mixed together.
+- intake.py `--split <folder> [--dest <parent>]` (new): copies each confirmed group's files into its own bundle folder, `<dest>/<name>/` (board files under `files/`; default `<folder>/_bundles/`), and writes that folder's intake.json and job.json. The original files are only read. Refuses, copying nothing, when a target folder exists, a group is still conflict, or two members share a file name.
+- intake.py survey: the summary ends with a `mixed folder:` line when there is more than one board, or boards beside panels (several panels alone are a normal panel job). `_bundles/` is skipped.
+- intake.py `--write-job`: warns when a new entry reads the same schematic or sheets as an entry already in job.json under another name, so a drawing is not reviewed twice.
+- board_viewer.py: a folder split into `_bundles/` is not listed as a PCB bundle to build; the bundles inside it are found as usual.
+- panel-setup skill: step 5 covers mixed folders (ask, then `--split`) and the duplicate warning. pcb-graph skill and job-config.md updated.
+- Validated on a folder mixing two reference PCB bundles: the split gives one bundle each, with the same graphs as their own folders.
+
 ## 0.11.0 — 2026-12-08
 panel-setup sets up PCB bundles too, and the PCB board graph is built from the job.json it writes.
 - intake.py: skips the plugin's own folders (`board-graph/`, `_board-viewer/`, and a `specs/` holding panel-parts' `manifest.csv`, as well as `_panel-review/`), so a re-run on a bundle that already has outputs proposes the same board. A board's schematic PDF print joins its group as `schematic pdf` when exactly one PDF beside the sheets carries the board number (or its first two hyphen segments) and is not named as a markup.

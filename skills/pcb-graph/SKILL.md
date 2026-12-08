@@ -9,7 +9,7 @@ Script: `../panel-review/scripts/pcb_graph.py` (Python 3.9+, needs `openpyxl` fo
 
 A **PCB bundle** is a folder with the board's files in `files/` (or loose in the folder). Only the `.SchDoc` sheets are required; the netlist and BOM are optional and, when present, are cross-checked against the sheets.
 
-Set the bundle up with the `panel-setup` skill first. It proposes the board from the files, the user confirms it, and it writes `job.json` with a `boards` entry (sheets, netlist, BOM, schematic PDF, project). `pcb_graph.py` builds from that entry. With more than one board in job.json, pick one with `--board <name>`. A bundle with no job.json still builds from the files in `files/` by extension, as before.
+Set the bundle up with the `panel-setup` skill first. It proposes the board from the files, the user confirms it, and it writes `job.json` with a `boards` entry (sheets, netlist, BOM, schematic PDF, project). `pcb_graph.py` builds from that entry. With more than one board in job.json, pick one with `--board <name>`. A bundle with no job.json still builds from the files in `files/` by extension, as before. When one folder holds several boards' files (or boards and panels) mixed together, panel-setup's `--split` copies each board into its own bundle folder under `_bundles/` first; build each of those.
 
 | File | Used for |
 |---|---|

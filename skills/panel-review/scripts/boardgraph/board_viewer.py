@@ -47,13 +47,14 @@ def panel_sources(d):
 
 def pcb_sources(d):
     """A PCB bundle not yet built: .SchDoc sheets in <d>/files/ (or <d>), no builds.json.
-    The viewer does not build it; pcb_graph.py (pcb-graph skill) does."""
+    The viewer does not build it; pcb_graph.py (pcb-graph skill) does. A folder split into _bundles/ is not one."""
     root = d / "files" if (d / "files").is_dir() else d
     try:
         names = [p.suffix.lower() for p in root.iterdir() if p.is_file()]
     except OSError:
         return False
-    return ".schdoc" in names and not (d / "board-graph" / "builds.json").exists()
+    # a mixed folder split by intake.py --split: its bundles are in _bundles/, the folder itself is not one
+    return ".schdoc" in names and not (d / "board-graph" / "builds.json").exists() and not (d / "_bundles").is_dir()
 
 
 def domains(builds_path):
