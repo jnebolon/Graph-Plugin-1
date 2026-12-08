@@ -101,12 +101,16 @@ A job can also list PCB assemblies drawn in Altium Designer, in a top-level `boa
     "schdoc": {"folder": "relative/path/board", "glob": "*.SchDoc"},   // or a list of .SchDoc files
     "netlist": "relative/path/board/board.NET",   // Altium netlist export, ACCEL ASCII or Protel format (optional cross-check)
     "bom": "relative/path/board/board BOM.xlsx",  // spreadsheet BOM export, read with parse_bom (optional cross-check)
+    "schematic_pdf": "relative/path/board/board.PDF",  // optional: the schematic PDF print, recorded in the board graph's provenance, not read
+    "project": "relative/path/board/board.PrjPcb",     // optional: the Altium project, recorded the same way
     "revision": "Rev A",                          // optional
     "dni_regex": "\\b(DNI|DNP|DNF|NOT FITTED|NO POP)\\b",  // optional: Comment text that marks a do-not-install part (this is the default)
     "net_scope": "hierarchical"                   // optional: hierarchical | flat | global; default follows Altium's "Automatic" rule
   }
 }
 ```
+
+`intake.py --write-job` (panel-setup) writes this entry from a confirmed board group, with `schdoc` as a list. For a PCB bundle (every confirmed group a board) a new job.json is a short boards-only file: `job`, `cad: "altium"`, empty `panels`, `boards`, `datasheet_index`, `pn_aliases`. The `pcb-graph` skill's `pcb_graph.py <job folder> [--board <name>]` builds the board graph (board-graph/builds.json) from the entry.
 
 `scripts/altium.py` (run by the graph stage) reads the `.SchDoc` files and writes `<name>_graph.json` in the panel graph format, `<name>_bom.json` and `<name>_selfcheck.json`.
 
@@ -121,7 +125,7 @@ A job can also list PCB assemblies drawn in Altium Designer, in a top-level `boa
 
 ## intake.json
 
-`scripts/intake.py --folder <job>` writes `_panel-review/work/intake.json`: what every file in the job folder is, and the panels and boards it proposes. It changes nothing else in the folder and skips `_panel-review/`. Re-running it overwrites the file, including any edits.
+`scripts/intake.py --folder <job>` writes `_panel-review/work/intake.json`: what every file in the job folder is, and the panels and boards it proposes. It changes nothing else in the folder and skips the plugin's own folders: `_panel-review/`, `board-graph/`, `_board-viewer/`, and a `specs/` that holds panel-parts' `manifest.csv`. A board's schematic PDF print joins its group (role `schematic pdf`) when exactly one PDF beside the sheets has the board number, or its first two hyphen segments, in its name and is not named as a markup. Re-running it overwrites the file, including any edits.
 
 ```json
 {
@@ -173,7 +177,7 @@ A job can also list PCB assemblies drawn in Altium Designer, in a top-level `boa
 
 **Panel grouping.** A possible E3 schematic PDF and a BOM not taken by a board pair when they share a drawing number (in the file names or on page 1) or the same file-name stem once words such as BOM, parts list and schematic are removed. A schematic or BOM with no match, or with more than one, is left unplaced.
 
-**`intake.py --write-job <job>`** reads intake.json and adds a job.json entry for each group with `"confirmed": true`: a `boards` entry (`schdoc` as a list of sheets, `netlist`, `bom`, `revision`) or a `panels` entry (`schematic`, `bom`, `revision`), with paths relative to the job folder. A new job.json starts from `templates/job.template.json`. It refuses, and writes nothing, when no group is confirmed, when a confirmed board's sheets repeat a designator, when a member file is missing, or when job.json already has a panel or board of that name (unless `--replace`). Panel settings such as `pages` and `title_rect` are added afterwards (panel-setup step 5).
+**`intake.py --write-job <job>`** reads intake.json and adds a job.json entry for each group with `"confirmed": true`: a `boards` entry (`schdoc` as a list of sheets, `netlist`, `bom`, `schematic_pdf`, `project`, `revision`) or a `panels` entry (`schematic`, `bom`, `revision`), with paths relative to the job folder. A new job.json starts from `templates/job.template.json`, or is the short boards-only file above when every confirmed group is a board. It refuses, and writes nothing, when no group is confirmed, when a confirmed board's sheets repeat a designator, when a member file is missing, or when job.json already has a panel or board of that name (unless `--replace`). Panel settings such as `pages` and `title_rect` are added afterwards (panel-setup step 5).
 
 ## parts.json
 

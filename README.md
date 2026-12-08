@@ -15,7 +15,7 @@ Version 0.6.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-lis
 | Skill | Say | Does |
 |---|---|---|
 | `panel-review` | "review the panel design in this folder" | The method; runs the stages below in order and resumes where a job left off |
-| `panel-setup` | "set up a panel review" | Classifies every file, proposes panels and boards for you to confirm, writes job.json, lists parts needing datasheets |
+| `panel-setup` | "set up a panel review", "set up this PCB bundle" | Classifies every file, proposes panels and boards (including PCB bundles of Altium `.SchDoc` sheets) for you to confirm, writes job.json, lists parts needing datasheets and the next steps |
 | `panel-parts` | "get the datasheets", "the datasheets are uploaded" | Checks what PDF Swallow really covers, downloads and verifies missing datasheets, hands them over for upload, fixes PDF Swallow part numbers, builds parts.json |
 | `panel-graph` | "build the panel graph" | Extracts the schematics, self-checks, proposes role tags, compares field-wiring documents |
 | `panel-checks` | "run the checks", "find logic faults" | Computed checks plus the manual datasheet-interface review, confirmed on the rendered sheets |
@@ -56,7 +56,7 @@ run_all.py --job <folder> [graph|checks|outputs|all]
 bom_parts.py   roles.py   markups.py   render.py <panel> <sheet> [zone]   regress.py <old.csv> <new.csv>
 ```
 
-`pcb_graph.py <bundle>` builds a PCB bundle's board graph (see the pcb-graph skill); `boardgraph/board_viewer.py <folder>` builds the board graph viewer; `boardgraph/shared_analyses.py <bundle> ...` runs the analyses shared by PCB and panel graphs.
+`pcb_graph.py <bundle> [--board <name>]` builds a PCB bundle's board graph from the board in the job.json panel-setup wrote (see the pcb-graph skill); `boardgraph/board_viewer.py <folder>` builds the board graph viewer; `boardgraph/shared_analyses.py <bundle> ...` runs the analyses shared by PCB and panel graphs.
 
 Stage scripts: graph_build, enrich, validate, markups → checks, dschecks, review, deep, collect → export, viewer, build_pack, board_graph. All read `job.json` / `parts.json` from the job folder (`--job` or `PANEL_JOB`).
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 — 2026-12-08
+panel-setup sets up PCB bundles too, and the PCB board graph is built from the job.json it writes.
+- intake.py: skips the plugin's own folders (`board-graph/`, `_board-viewer/`, and a `specs/` holding panel-parts' `manifest.csv`, as well as `_panel-review/`), so a re-run on a bundle that already has outputs proposes the same board. A board's schematic PDF print joins its group as `schematic pdf` when exactly one PDF beside the sheets carries the board number (or its first two hyphen segments) and is not named as a markup.
+- intake.py `--write-job`: board entries also carry `schematic_pdf` and `project`. When every confirmed group is a board (a PCB bundle) and there is no job.json yet, it writes a short boards-only job.json (`cad: "altium"`, no panel settings).
+- pcb_graph.py reads the board from `<bundle>/job.json` (`schdoc` as a list or folder/glob, `netlist`, `bom`, `schematic_pdf`, `project`); `--board <name>` picks one when there are several. Without a job.json it still finds the files by extension. The new build follows the latest build of the same board, matched by name, or the only board in builds.json when job.json has one board. A new builds.json names the board as job.json does.
+- `pcb_graph.py --job-json` is removed (it stops with a pointer to panel-setup); panel-setup writes the job.json the datasheet steps use.
+- panel-setup skill: covers PCB bundles; the hand-over points boards to panel-parts sections A and B, then the pcb-graph skill. pcb-graph skill: set up with panel-setup first; job-config.md documents the new board keys.
+- Validated on two reference bundles: intake proposes one board each with sheets, netlist, BOM (and project) and the schematic PDF, leaving a markup PDF out; builds from job.json have identical parts and nets to builds found by extension. Panel proposals are unchanged (panel pairing code not edited).
+
 ## 0.10.0 — 2026-12-08
 PCB board graphs from the .SchDoc sheets alone.
 - pcb_graph.py: the netlist and the BOM are optional. Without a netlist, nets come from the .SchDoc sheets (named as Altium's netlist names them: power port, net label, port, sheet entry; two different names in one tier fall back to `Net<REF>_<pin>`; a pin with only a wire stub is a single-pin net, a bare pin is not). Without a BOM, part numbers, manufacturer and BOM lines come from the sheets' parameters (`altium.board_bom`). When either file is present it is cross-checked as before. Checks that could not run are listed in `graph.cross_checks.skipped`, and `conventions.sources` says where the nets and part numbers came from.

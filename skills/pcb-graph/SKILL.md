@@ -9,6 +9,8 @@ Script: `../panel-review/scripts/pcb_graph.py` (Python 3.9+, needs `openpyxl` fo
 
 A **PCB bundle** is a folder with the board's files in `files/` (or loose in the folder). Only the `.SchDoc` sheets are required; the netlist and BOM are optional and, when present, are cross-checked against the sheets.
 
+Set the bundle up with the `panel-setup` skill first. It proposes the board from the files, the user confirms it, and it writes `job.json` with a `boards` entry (sheets, netlist, BOM, schematic PDF, project). `pcb_graph.py` builds from that entry. With more than one board in job.json, pick one with `--board <name>`. A bundle with no job.json still builds from the files in `files/` by extension, as before.
+
 | File | Used for |
 |---|---|
 | `*.SchDoc` (all sheets, required) | parts, parameters, footprints, pin names, ERC pin types; the nets when there is no netlist |
@@ -20,12 +22,13 @@ Without a netlist, nets are named the way Altium names them (power port, net lab
 
 ## Steps
 
-1. **Find the bundles.** In the folder the user names (or the connected folder, e.g. `pcbbundles`), a bundle is a folder with `.SchDoc` files (a `.NET` and BOM are optional). `board_viewer.py <folder> --list` names the ones that have no board graph yet.
+1. **Find the bundles.** In the folder the user names (or the connected folder, e.g. `pcbbundles`), a bundle is a folder with `.SchDoc` files (a `.NET` and BOM are optional). `board_viewer.py <folder> --list` names the ones that have no board graph yet. A bundle with no `job.json` goes through `panel-setup` first (intake, the user confirms the board, `--write-job`); then gather datasheets (step 5) before or after the build.
 
 2. **Run on the user's computer.** With `device_bash`, check `python3 -c "import openpyxl"`. Copy the plugin's `skills/panel-review/scripts/` folder into `<folder>/_board-viewer/tools/`, skipping files that are already the same. Then, from the folder:
    ```
-   python3 -I _board-viewer/tools/pcb_graph.py "<bundle>"
+   python3 -I _board-viewer/tools/pcb_graph.py "<bundle>" [--board <name>]
    ```
+   The board's name in a new builds.json is its job.json name. When builds.json already exists, the new build follows the latest build of the same board: matched by name, or, when job.json has one board and builds.json holds one board under another name, that board (and its name is kept).
    If the computer has no Python or openpyxl, stage the bundle's `files/` and `board-graph/` into the cloud workspace with the same layout, run there, and commit back only the files the script wrote.
 
 3. **What it writes.**
@@ -38,11 +41,7 @@ Without a netlist, nets are named the way Altium names them (power port, net lab
 
    The build's `erc.findings` is empty: design findings are a separate step, so do not append a build to a bundle whose latest build has findings and waivers the user still relies on without saying that the viewer will show none for the new build.
 
-5. **Datasheets (same as panel-parts, section A).** Write a boards-only `job.json` for the bundle so the panel-parts scripts run on it unchanged:
-   ```
-   python3 -I _board-viewer/tools/pcb_graph.py "<bundle>" --job-json
-   ```
-   It lists the `.SchDoc` sheets, netlist and BOM under `boards` and never replaces an existing `job.json`. Then follow the `panel-parts` skill, section A, with `--job "<bundle>"`: `bom_parts.py` for the part list, `check_bom` and `list_documents` saved to `<bundle>/_panel-review/work/`, `ds_coverage.py --stems` (active parts required; resistors, capacitors, ferrites, test points, fiducials, holes and the bare board optional), confirm `check` rows, download the `required` + `missing` parts into `<bundle>/specs/` with `specs/manifest.csv`, run `ds_verify.py --manifest`, and hand over for upload to PDF Swallow. After the user says the uploads are processed, fix part numbers as in panel-parts section B. Section C (parts.json) is panel-only; skip it.
+5. **Datasheets (same as panel-parts, section A).** The `job.json` panel-setup wrote lets the panel-parts scripts run on the bundle unchanged (`--job-json` is gone; it stops with a pointer to panel-setup). Follow the `panel-parts` skill, section A, with `--job "<bundle>"`: `bom_parts.py` for the part list, `check_bom` and `list_documents` saved to `<bundle>/_panel-review/work/`, `ds_coverage.py --stems` (active parts required; resistors, capacitors, ferrites, test points, fiducials, holes and the bare board optional), confirm `check` rows, download the `required` + `missing` parts into `<bundle>/specs/` with `specs/manifest.csv`, run `ds_verify.py --manifest`, and hand over for upload to PDF Swallow. After the user says the uploads are processed, fix part numbers as in panel-parts section B. Section C (parts.json) is panel-only; skip it.
 
 6. **Refresh the viewer** with the board-viewer skill. After `--append` (or for a new bundle) the viewer shows the new build; `plugin_build.json` can also be opened with the viewer's **Load builds.json** button.
 
@@ -67,6 +66,6 @@ Recorded when the graph is built, so you know the three sources agree. They are 
 
 - Never overwrite or rewrite an existing `builds.json` without the user's go-ahead; `--append` is the only way the script changes it.
 - Waivers, sign-offs and design findings are outside this skill; it only reads `net_annotations.csv`.
-- The datasheet step adds `job.json`, `_panel-review/work/` and `specs/` to the bundle; nothing else in the bundle changes. Uploading to PDF Swallow is the user's step, as in panel-parts.
+- Setup and the datasheet step add `job.json`, `_panel-review/` and `specs/` to the bundle; nothing else in the bundle changes. Uploading to PDF Swallow is the user's step, as in panel-parts.
 - Do not edit the bundle's drawings, BOM, netlist or the CSV records listed above.
 - Keep the plugin org-neutral: no customer names in anything under `skills/`.

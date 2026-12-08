@@ -35,7 +35,8 @@ if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(errors='replace'); sys.stderr.reconfigure(errors='replace')
 
 WORK = os.path.join('_panel-review', 'work')
-SKIP_DIRS = {'_panel-review'}
+SKIP_DIRS = {'_panel-review', 'board-graph', '_board-viewer'}   # plugin outputs
+# <job>/specs/ holds datasheets panel-parts downloaded; skipped only when it has panel-parts' manifest.csv
 SCHEMA = 'panel-review-intake/1'
 
 ALTIUM_UNREAD = {
@@ -309,6 +310,23 @@ def _slug(s):
     return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')[:32] or 'board'
 
 
+def _board_pdf(g, num, files, taken):
+    """The board's schematic PDF print: the one 'other PDF' (not an E3 schematic, not a markup) in the
+    folder of the board's sheets whose name holds the board number, or its first two hyphen segments
+    (A04-00500 of A04-00500-01). None when there is no such PDF or more than one."""
+    if not num: return None
+    dirs = {os.path.dirname(s) for s in g['sheets']}
+    root = '-'.join(num.lower().split('-')[:2])
+    hits = []
+    for f in files:
+        if f['kind'] not in ('other PDF', 'PDF') or f['path'] in taken or os.path.dirname(f['path']) not in dirs: continue
+        name = _base(f['path']).lower()
+        if 'markup' in str(f.get('note', '')) or re.search(r'markup|redline|marked|comment', name): continue
+        why = num if num.lower() in name else (root if len(root) >= 5 and root in name else '')
+        if why: hits.append(dict(f, _why=why))
+    return hits[0] if len(hits) == 1 else None
+
+
 def propose(folder, files):
     """groups, unplaced"""
     by_path = {f['path']: f for f in files}
@@ -524,6 +542,7 @@ def propose(folder, files):
 
     # 6. clash check, names ----------------------------------------------------------------------------
     used = set()
+    placed_pdfs = set()
     out = []
     for g in groups:
         if g['kind'] != 'board': continue
@@ -547,6 +566,11 @@ def propose(folder, files):
         if g['netlist']: members.append(dict(path=g['netlist'], role='netlist'))
         if g['bom']: members.append(dict(path=g['bom'], role='bom'))
         members += [dict(path=p, role=r) for p, r in g['extra']]
+        pdf = _board_pdf(g, num, files, placed_pdfs)
+        if pdf:
+            members.append(dict(path=pdf['path'], role='schematic pdf')); placed_pdfs.add(pdf['path'])
+            g['evidence'].append(f'schematic PDF {_base(pdf["path"])}: same folder as the sheets, shares number {pdf["_why"]}'
+                                 + (' (printed from Altium)' if 'altium' in str(pdf.get('made_by', '')).lower() else ''))
         rev = g.get('revision') or next((v for s in g['sheets'] for k2, v in info[s]['params'].items() if re.search(r'rev', k2, re.I)), '')
         e = dict(name=n, kind='board', status='conflict' if cl else 'ok', confirmed=False, members=members,
                  evidence=g['evidence'], revision=rev)
@@ -621,7 +645,8 @@ def survey(folder):
     if not os.path.isdir(folder): sys.exit(f'{folder} is not a folder')
     paths = []
     for root, dirs, fs in os.walk(folder):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS
+                         and not (d == 'specs' and os.path.isfile(os.path.join(root, d, 'manifest.csv'))))
         paths += [os.path.join(root, f) for f in sorted(fs)]
     files = [classify(folder, p) for p in paths]
     groups, unplaced = propose(folder, files)
@@ -680,6 +705,10 @@ def write_job(folder, replace=False):
     jf = os.path.join(folder, 'job.json')
     if os.path.exists(jf):
         job = json.load(open(jf, encoding='utf-8'))
+    elif all(g.get('kind') == 'board' for g in conf):
+        # boards only (a PCB bundle): no panel settings, just what the datasheet steps and pcb_graph.py read
+        job = dict(job=os.path.basename(folder), cad='altium', panels={}, boards={},
+                   datasheet_index='datasheets.csv', pn_aliases={})
     else:
         job = json.load(open(os.path.join(HERE, '..', 'templates', 'job.template.json'), encoding='utf-8'))
         job['job'] = os.path.basename(folder); job['drawing'] = ''; job['panels'] = {}
@@ -706,6 +735,8 @@ def write_job(folder, replace=False):
             B = dict(schdoc=sorted(sh, key=_natural))
             if role.get('netlist'): B['netlist'] = role['netlist'][0]
             if role.get('bom'): B['bom'] = role['bom'][0]
+            if role.get('schematic pdf'): B['schematic_pdf'] = role['schematic pdf'][0]
+            if role.get('project'): B['project'] = role['project'][0]
             if g.get('revision'): B['revision'] = g['revision']
             job.setdefault('boards', {})[g['name']] = B
         else:
