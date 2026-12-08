@@ -37,7 +37,7 @@ Without a netlist, nets are named the way Altium names them (power port, net lab
    - Only when the user has read the comparison and says to add it: run again with `--append`. That adds the new build after the last one in `builds.json`; earlier builds stay as they are.
    - It never writes `waivers.csv`, `signoffs.csv`, `proposals.csv`, `net_annotations.csv` or `revision_attestations.csv`.
 
-4. **Read the result.** The first line gives parts, nets, pins, cross-check items by severity, and `complete`/`incomplete`. Then read the comparison (when there is one) and tell the user in plain language whether connectivity is identical to the last build (it should be unless the drawings changed) and what the cross-checks found.
+4. **Read the result.** The first line gives parts, nets, pins, cross-check items by severity, and `complete`/`incomplete`. A second line `net scope <x>: the netlist matches the sheets best with it …` means the project sets a net identifier scope other than Altium's Automatic choice (a project option the bundle does not carry): tell the user, and add `"net_scope": "<x>"` to the board in job.json so later builds, and builds without the netlist, use it. Then read the comparison (when there is one) and tell the user in plain language whether connectivity is identical to the last build (it should be unless the drawings changed) and what the cross-checks found.
 
    The build's `erc.findings` is empty: design findings are a separate step, so do not append a build to a bundle whose latest build has findings and waivers the user still relies on without saying that the viewer will show none for the new build.
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.1 — 2026-12-08
+Fixes from the first PCB run on a board outside the reference pair (a 7-sheet hierarchical controller board, ACCEL netlist, xlsx BOM).
+- altium.py `read_netlist`: an ACCEL net name ends at the next quote. A backslash is Altium's overbar mark (`F\T\D\I\_\R\E\S\E\T\`), not an escape; it was read as one, so the name ran on into the next node and that node (a test point) was lost.
+- pcb_graph.py: when the netlist disagrees with the sheets under Altium's Automatic net scope and job.json has no `net_scope`, the other scopes are tried and the best match is kept, with a note in the output and in `sources.versions.net_scope_note`. A board's `net_scope` in job.json is now honoured by pcb_graph.py (it was read only by the panel-side reader). On the test board the project uses global names although it has sheet entries: 27 cross-check errors before, 0 after.
+- altium.py: in global scope a net label joins the same-named power port.
+- altium.py `netlist_mismatch`: a netlist pad `<pin>_<n>` (a footprint with two pads for one drawn pin, such as a USB shell) is compared as its drawn pin.
+- Designators `CR` are diodes and `B`/`BT` batteries (they were `other`). A leading `'` (Excel text mark) is dropped from a sheet's Manufacturer Part Number in the parts list.
+- Net classes: `12VDC` is power 12 V; nets with UART/USART/I2C/SPI/USB tokens are buses; `VBATT` is a rail; a rail-named control signal (`VBUS_EN_SINK`, `12V_PG`) is no longer called power.
+- Reference bundles: both build identically to 0.12.0 (parts, nets, pins, net classes, element types, cross-checks).
+
 ## 0.12.0 — 2026-12-08
 panel-setup splits a folder that holds several boards, or boards and panels, mixed together.
 - intake.py `--split <folder> [--dest <parent>]` (new): copies each confirmed group's files into its own bundle folder, `<dest>/<name>/` (board files under `files/`; default `<folder>/_bundles/`), and writes that folder's intake.json and job.json. The original files are only read. Refuses, copying nothing, when a target folder exists, a group is still conflict, or two members share a file name.

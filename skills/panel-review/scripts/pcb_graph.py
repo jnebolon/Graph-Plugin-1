@@ -54,10 +54,12 @@ ELEMENT = {'test_point': 'testpoint'}          # altium.category -> board-graph 
 PASSIVE = {'resistor', 'capacitor', 'inductor', 'ferrite'}
 MECHANICAL = {'testpoint', 'fiducial', 'mounting_hole', 'board', 'connector'}
 BUS_TOKENS = {'SDA', 'SCL', 'MOSI', 'MISO', 'SCK', 'SCLK', 'SDI', 'SDO', 'COPI', 'CIPO', 'CANH', 'CANL'}
-RAIL_NAME = re.compile(r'^[+-]?(VCC|VDD|VEE|VBAT|VBUS|VIN|VREF|AVCC|AVDD|DVCC|DVDD|VDDA|VDDIO|VCCIO|VCCA|VSYS|VPP|VLED)'
+BUS_PREFIX = re.compile(r'^(UART|USART|I2C|SPI|USB)\d*$')       # UART2_RX, BLE_UART_TX_A, USB_P
+CONTROL_TOKENS = {'EN', 'DIS', 'DISCH', 'DET', 'CTRL', 'PG', 'PGOOD', 'OK', 'FAULT', 'FLT', 'SENSE', 'SEL', 'MON'}
+RAIL_NAME = re.compile(r'^[+-]?(VCC|VDD|VEE|VBATT|VBAT|VBUS|VIN|VREF|AVCC|AVDD|DVCC|DVDD|VDDA|VDDIO|VCCIO|VCCA|VSYS|VPP|VLED)'
                        r'(?![A-Z])', re.I)
 GROUND = re.compile(r'^(.*[_-])?(GND|AGND|DGND|PGND|SGND|GNDA|GNDD|VSS|VSSA|0V|EARTH|CHASSIS|SHIELD)([_-].*)?$', re.I)
-VOLT = re.compile(r'(?<![\w.])\+?-?(\d+(?:\.\d+)?)V(\d+)?(?![A-Za-z0-9])|(?<![\w.])\+?(\d+)V(\d+)(?=_|$)', re.I)
+VOLT = re.compile(r'(?<![\w.])\+?-?(\d+(?:\.\d+)?)V(\d+)?(?:DC|AC)?(?![A-Za-z0-9])|(?<![\w.])\+?(\d+)V(\d+)(?=_|$)', re.I)
 DNI = altium.DEFAULT_DNI
 SEV_ORDER = ('error', 'warning', 'info')
 
@@ -159,7 +161,7 @@ def job_members(bundle, board=None):
                          + ', '.join(p.relative_to(bundle).as_posix() for p in missing) + '; run panel-setup again')
     M = dict(root=bundle, schdoc=sch, netlist=path(B.get('netlist')), bom=path(B.get('bom')),
              pdf=[path(B['schematic_pdf'])] if B.get('schematic_pdf') else [], prjpcb=path(B.get('project')),
-             extra_netlists=[], extra_boms=[])
+             extra_netlists=[], extra_boms=[], net_scope=B.get('net_scope'))
     return M, board, len(boards)
 
 
@@ -246,7 +248,11 @@ def classify(name):
     n = raw.lstrip('\\').replace('\\', '')
     if GROUND.match(n):
         return 'ground', None, 'rule:ground', None
-    m = VOLT.search(n)
+    toks = set(re.split(r'[_\-./\s]+', n.upper()))
+    if toks & CONTROL_TOKENS:                    # VBUS_EN_SINK, 12V_PG: a control signal named after a rail
+        m = None
+    else:
+        m = VOLT.search(n)
     if m and not re.match(r'^Net', n):
         if m.group(1):
             v = float(m.group(1) + ('.' + m.group(2) if m.group(2) else ''))
@@ -256,10 +262,9 @@ def classify(name):
             v = -v if n[m.start():m.start() + 1] == '-' else v
         src = 'rule:power_voltage_token' if m.start() == 0 else 'rule:power_prefixed_voltage_token'
         return 'power', v, src, 'name'
-    if RAIL_NAME.match(n):
+    if RAIL_NAME.match(n) and not toks & CONTROL_TOKENS:
         return 'power', None, 'rule:power_rail_name', None
-    toks = set(re.split(r'[_\-./\s]+', n.upper()))
-    if toks & BUS_TOKENS:
+    if toks & BUS_TOKENS or any(BUS_PREFIX.match(t) for t in toks):
         return 'bus', None, 'rule:bus', None
     return None, None, None, None
 
@@ -293,6 +298,34 @@ def schdoc_nets(groups):
             name = f'{base}#{i}'; i += 1
         out[name] = {f'{r}:{p}' for r, p in g['pins']}
     return out
+
+
+def schdoc_net_list(groups):
+    return [dict(id=altium.net_name(g['names'], g['pins']), signals=[altium.net_name(g['names'], g['pins'])],
+                 pins={f'{r}:{p}' for r, p in g['pins']}) for g in groups]
+
+
+def read_sheets(files, scope=None, nl=None):
+    """altium.read_board with the net identifier scope to use, plus a note on how it was chosen.
+    scope given (job.json "net_scope"): used as it is. Otherwise Altium's Automatic rule; the project's own
+    setting (a .PrjPcb option) can override that rule, so when the netlist disagrees with the sheets under
+    it, the other scopes are tried and the one whose nets match the netlist best is kept."""
+    got = altium.read_board(files, scope)
+    if scope or not nl:
+        return (*got, f'net scope {got[4]} (' + ('job.json net_scope)' if scope else "Altium's Automatic rule)"))
+    auto = got[4]
+    miss = lambda g: len(altium.netlist_mismatch(schdoc_net_list(g[2]), nl))
+    best, best_n = got, miss(got)
+    if best_n:
+        for sc in ('global', 'flat', 'hierarchical'):
+            if sc == auto: continue
+            alt = altium.read_board(files, sc); n = miss(alt)
+            if n < best_n: best, best_n = alt, n
+    if best[4] == auto:
+        return (*best, f"net scope {auto} (Altium's Automatic rule)")
+    return (*best, f"net scope {best[4]}: the netlist matches the sheets best with it ({best_n} net(s) differ, "
+                   f"{miss(got)} under Altium's Automatic rule, {auto}); the project probably sets it. "
+                   f'Set "net_scope" on the board in job.json to fix it')
 
 
 def read_annotations(bg):
@@ -332,19 +365,17 @@ def build(bundle, prev=None, created_at=None, members=None, board=None):
     F = Findings()
     files = [str(p) for p in M['schdoc']]
 
-    # 1 SchDoc
-    s_comps, _pin_names, s_groups, issues, scope = altium.read_board(files)
-    extras, sch_pins = schdoc_extras(files)
-    s_nets = [dict(id=altium.net_name(g['names'], g['pins']), signals=[altium.net_name(g['names'], g['pins'])],
-                   pins={f'{r}:{p}' for r, p in g['pins']}) for g in s_groups]
-
-    # 2 netlist (optional): connectivity of record when present, else the SchDoc nets
+    # 1 SchDoc, 2 netlist (optional): the netlist is the connectivity of record when present, else the SchDoc nets
     skipped = []
+    nl = None
     if M['netlist']:
         nl = altium.read_netlist(str(M['netlist']))
         if not nl:
             raise SystemExit(f'{bundle.name}: {M["netlist"].name} is not an Altium netlist this reader knows')
-    else:
+    s_comps, _pin_names, s_groups, issues, scope, scope_note = read_sheets(files, M.get('net_scope'), nl)
+    extras, sch_pins = schdoc_extras(files)
+    s_nets = schdoc_net_list(s_groups)
+    if not M['netlist']:
         nl = schdoc_nets(s_groups)
         skipped.append('netlist: no .NET in the bundle; nets come from the .SchDoc sheets and are not cross-checked')
     for m in (altium.netlist_mismatch(s_nets, nl) if M['netlist'] else []):
@@ -595,7 +626,7 @@ def build(bundle, prev=None, created_at=None, members=None, board=None):
                      pin_instances=summary['pin_instances'], completeness=graph['completeness'],
                      net_class_counts=summary['net_class_counts'], bom_lines_matched=summary['bom_lines_matched']),
         sources=dict(board=board, bundle_id=bundle_id, members=members, variant=None,
-                     versions=dict(builder=BUILDER, schema=SCHEMA, net_scope=scope)),
+                     versions=dict(builder=BUILDER, schema=SCHEMA, net_scope=scope, net_scope_note=scope_note)),
         created_at=created_at)
     return out
 
@@ -706,6 +737,8 @@ def run(bundle, append=False, out=None, quiet=False, board=None):
         rep.write_text(compare(prev, new), encoding='utf-8')
     if not quiet:
         print(line)
+        if 'netlist matches' in (new['sources']['versions'].get('net_scope_note') or ''):
+            print('  ' + new['sources']['versions']['net_scope_note'])
         print(f'  wrote {target}' + (f' and {rep}' if rep else ''))
     return new, target, rep
 
