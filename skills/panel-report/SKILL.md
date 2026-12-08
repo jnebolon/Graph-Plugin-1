@@ -24,7 +24,7 @@ Load the `panel-review` skill first if it is not already loaded. Layout: `refere
 
 4. **Save a pointer.** Add the doc link and a one-paragraph summary to `_panel-review/README.md` in the job folder, with the date, drawing revisions reviewed and the counts by severity.
 
-5. **Hand over** in two or three lines: the doc link, where the files are, how many must-fix items, and the questions for the designer.
+5. **Hand over** in two or three lines: the doc link, where the files are, how many must-fix items, and the questions for the designer. Offer the board graph viewer in one line ("say *open the board graph viewer* to see this job next to the other boards"); run the `board-viewer` skill if the user says yes.
 
 ## Re-runs
 

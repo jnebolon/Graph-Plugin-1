@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Board graph viewer</title>
+<meta name="claude:search" content="An interactive viewer for PCB and control-panel connectivity graphs. Pick a board, then browse its parts, nets, review findings, part where-used and panel wires in sortable, filterable tables, or explore a radial neighbourhood diagram of any part or net. Clean light tables with coloured severity pills; works like a netlist browser or schematic explorer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#fbfbfa;--panel:#fff;--ink:#1d1d1b;--mute:#6b6b66;--line:#e4e3de;--acc:#2f6fdf;--err:#c8372d;--warn:#c98a12;--info:#4a7fb5;--rev:#7b5cc4;--ok:#2e8b57}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--panel:#242423;--ink:#ecebe6;--mute:#9a9992;--line:#3a3a37;--acc:#7aa7ff}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:16px;margin:0 8px 0 0}select,input,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+button{cursor:pointer}button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+nav{display:flex;gap:4px;flex-wrap:wrap}main{padding:16px;max-width:1400px;margin:0 auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.tile b{display:block;font-size:22px}.tile span{color:var(--mute);font-size:12px}
+table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{background:var(--panel);font-size:12px;color:var(--mute);cursor:pointer;user-select:none}
+tr.click:hover{background:color-mix(in srgb,var(--acc) 8%,transparent);cursor:pointer}
+.mute{color:var(--mute)}.pill{display:inline-block;padding:0 7px;border-radius:9px;font-size:12px;border:1px solid var(--line)}
+.sev-error{color:var(--err);border-color:var(--err)}.sev-warning{color:var(--warn);border-color:var(--warn)}.sev-info{color:var(--info);border-color:var(--info)}.sev-review{color:var(--rev);border-color:var(--rev)}.waived{color:var(--ok);border-color:var(--ok)}
+.row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.col{flex:1 1 420px;min-width:0}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+svg{background:var(--panel);border:1px solid var(--line);border-radius:8px;width:100%;height:560px}
+svg text{fill:var(--ink);font-size:11px}.home{max-width:900px}.home p{margin:6px 0 10px}.home dl{display:grid;grid-template-columns:150px 1fr;gap:8px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px}.home dt{font-weight:600}.home dd{margin:0}.home a{color:var(--acc);cursor:pointer}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}.card:hover{border-color:var(--acc)}.card b{display:block}.drop{border:2px dashed var(--line);padding:24px;border-radius:8px;text-align:center;color:var(--mute);margin-top:12px}
+h2{font-size:15px;margin:18px 0 8px}code{font-size:12px}
+</style></head><body>
+<header><h1>Board graph viewer</h1>
+<select id="board"></select><span id="meta" class="mute"></span>
+<nav id="tabs"></nav>
+<label class="mute" style="margin-left:auto">Load builds.json <input type="file" id="file" accept=".json" multiple></label>
+</header>
+<main id="main"></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const BOARDS = JSON.parse(document.getElementById('data').textContent);
+const TABS = ['Home','Summary','Components','Nets','Neighbourhood','Findings','Where-used','Wires'];
+let cur = null, tab = 'Home', focus = null;
+// Some source text was UTF-8 read as Windows-1252 (e.g. 'â€"' for an em dash). Repair it for display only.
+const CP = {0x20AC:0x80,0x201A:0x82,0x0192:0x83,0x201E:0x84,0x2026:0x85,0x2020:0x86,0x2021:0x87,0x02C6:0x88,0x2030:0x89,0x0160:0x8A,0x2039:0x8B,0x0152:0x8C,0x017D:0x8E,0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95,0x2013:0x96,0x2014:0x97,0x02DC:0x98,0x2122:0x99,0x0161:0x9A,0x203A:0x9B,0x0153:0x9C,0x017E:0x9E,0x0178:0x9F};
+const fix = s => { if (!/[\u00C2-\u00F4][\u0080-\u00BF\u0152-\u2122]/.test(s)) return s;
+  try { const bytes = []; for (const ch of s){ const c = ch.codePointAt(0); if (c < 0x100) bytes.push(c); else if (CP[c] != null) bytes.push(CP[c]); else return s; }
+        return new TextDecoder('utf-8', {fatal:true}).decode(new Uint8Array(bytes)); } catch { return s; } };
+const $ = s => document.querySelector(s), esc = s => fix(String(s ?? '')).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const refOf = id => id.split('::').slice(1).join('::');
+
+function index(b){
+  if (b._ix) return b._ix;
+  const g = b.graph, comp = {}, net = {}, compNets = {}, netMembers = {};
+  g.components.forEach(c => comp[c.id] = c); g.nets.forEach(n => net[n.id] = n);
+  g.pins.forEach(p => {(compNets[p.source] ??= []).push(p); (netMembers[p.target] ??= []).push(p);});
+  const wv = b.waivers || [], byHash = new Set(wv.map(w => w.evidence_hash)), byKey = new Set(wv.map(w => w.subject_key));
+  const skey = f => f.subject_key || (['ref','net','lib_ref','mpn'].map(k => f[k] ? `${f.rule}:${k}=${f[k]}` : null).find(Boolean));
+  (g.erc?.findings || []).forEach(f => f._waived = byHash.has(f.evidence_hash) || byKey.has(skey(f)));
+  return b._ix = {comp, net, compNets, netMembers};
+}
+function addBoards(list){ list.forEach(b => { const i = BOARDS.findIndex(x => x.graph.board === b.graph.board); if (i >= 0) BOARDS[i] = b; else BOARDS.push(b); }); fillBoards(); }
+function fillBoards(){
+  $('#board').innerHTML = BOARDS.map((b,i) => `<option value="${i}">${esc(b.graph.board)} (${b.graph.domain||'pcb'})</option>`).join('');
+  if (!cur && BOARDS.length) cur = BOARDS[0]; $('#board').value = BOARDS.indexOf(cur); render();
+}
+$('#board').onchange = e => { cur = BOARDS[+e.target.value]; focus = null; render(); };
+$('#file').onchange = async e => {
+  for (const f of e.target.files){
+    try { const arr = JSON.parse(await f.text()); const last = {};
+      (Array.isArray(arr) ? arr : [arr]).forEach(b => { if (!last[b.graph.board] || b.build_no >= last[b.graph.board].build_no) last[b.graph.board] = b; });
+      addBoards(Object.values(last)); } catch(err){ $('#meta').textContent = f.name + ': could not read it (' + err.message + ')'; }
+  }
+};
+function tabsBar(){ $('#tabs').innerHTML = TABS.filter(t => t !== 'Wires' || cur?.graph.ext?.panel?.wires).map(t => `<button class="${t===tab?'on':''}" data-t="${t}">${t}</button>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); }); }
+function table(cols, rows, onclick){
+  let sortK = null, dir = 1; const el = document.createElement('div');
+  const draw = () => { const r = sortK == null ? rows : [...rows].sort((a,b) => { const x = a[sortK], y = b[sortK]; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), undefined, {numeric:true})) * dir; });
+    el.innerHTML = `<table><thead><tr>${cols.map((c,i) => `<th data-i="${i}">${esc(c[1])}</th>`).join('')}</tr></thead><tbody>${r.slice(0,2000).map((x,j) => `<tr class="${onclick?'click':''}" data-j="${rows.indexOf(x)}">${cols.map(c => `<td>${c[2] ? c[2](x) : esc(x[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table>${r.length>2000?`<p class="mute">Showing 2000 of ${r.length}.</p>`:''}`;
+    el.querySelectorAll('th').forEach(th => th.onclick = () => { const k = cols[+th.dataset.i][0]; dir = sortK === k ? -dir : 1; sortK = k; draw(); });
+    if (onclick) el.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => onclick(rows[+tr.dataset.j])); };
+  draw(); return el;
+}
+function searchBox(ph, fn){ const d = document.createElement('div'); d.className = 'bar'; d.innerHTML = `<input placeholder="${ph}" style="min-width:280px">`; d.querySelector('input').oninput = e => fn(e.target.value.toLowerCase()); return d; }
+const sevPill = s => `<span class="pill sev-${esc(s)}">${esc(s)}</span>`;
+const nclass = n => n.net_class ? `${esc(n.net_class)}${n.voltage != null ? ' · ' + n.voltage + ' V' : ''}` : '<span class="mute">–</span>';
+
+function render(){
+  tabsBar(); const m = $('#main'); m.innerHTML = '';
+  if (!cur){ m.innerHTML = '<div class="drop">No boards loaded. Use “Load builds.json” above.</div>'; return; }
+  const g = cur.graph, ix = index(cur);
+  $('#meta').textContent = `build ${g.build ?? cur.build_no} · ${g.schema_version || cur.schema_version}`;
+  ({Home, Summary, Components, Nets, Neighbourhood, Findings, 'Where-used': WhereUsed, Wires})[tab](m, g, ix);
+}
+const HELP = [
+  ['Summary', 'Headline numbers for the selected board: components, nets, pin connections, findings by severity and how many are waived. Below that, how the components split by type and how the nets split by class (power, ground, 24 V, 120 V line, earth and so on).'],
+  ['Components', 'Every part or device on the board, with its type, part number, maker, value, description, pin and net counts, and sheet. Type in the box to filter, click a column heading to sort, and click a row to open that part in Neighbourhood.'],
+  ['Nets', 'Every electrical net, with its class, voltage and the pins on it. Filter by name, class or member (for example type a ref like U1 or X11 to see every net it touches). Click a row to open that net in Neighbourhood.'],
+  ['Neighbourhood', 'A picture of one part or net and what it is wired to. A part in the centre shows its nets in the inner ring and the parts on those nets in the outer ring. A net in the centre shows every part on it. Grey dots are parts; net dots are blue for signals, orange for power or line, green for ground or earth. Click any dot to re-centre on it, or type a ref or "net NAME" in the box. The table underneath lists each pin and what else shares its net.'],
+  ['Findings', 'The review findings for this board: errors, warnings, items to review and info. Use the buttons to show one severity, tick "hide waived" to see only what is still open, and type to filter by rule, part or text. Findings an engineer has already waived are marked in green.'],
+  ['Where-used', 'Every part number across all the boards loaded in the viewer, with how many boards use it and which refs. Useful for spotting a part shared between a PCB and a panel, or between the north and south panels.'],
+  ['Wires', 'Panels only. Every drawn wire with its number, gauge, colour, field-wire flag, both ends, net and sheets. Filter by wire number, device or net.'],
+];
+function Home(m){
+  const tabs = TABS.filter(t => t !== 'Home');
+  m.innerHTML = `<div class="home">
+    <h2 style="font-size:20px;margin-top:4px">Board graph viewer</h2>
+    <p>This viewer shows the connectivity graph of a PCB or a control panel: its parts, the pins on each part, the nets that join them, and the review findings. PCB boards and panels use the same layout, so every tab works the same way for both.</p>
+    <h2>How to start</h2>
+    <p>1. Pick a board from the drop-down at the top, or click one below.<br>
+       2. Choose a tab. Each one is described below.<br>
+       3. To look at another bundle, use <b>Load builds.json</b> (top right) and pick that bundle's <code>board-graph\\builds.json</code>. The latest build of each board in the file is added to the drop-down.</p>
+    <h2>Boards loaded</h2>
+    <div class="cards">${BOARDS.map((b,i) => { const g = b.graph, f = g.erc?.findings || [];
+      return `<div class="card" data-i="${i}"><b>${esc(g.board)}</b><span class="mute">${esc(g.domain || 'pcb')} · build ${esc(g.build ?? b.build_no)} · ${g.components.length} parts · ${g.nets.length} nets · ${f.length} findings</span></div>`; }).join('') || '<span class="mute">None yet. Use Load builds.json.</span>'}</div>
+    <h2>The tabs</h2>
+    <dl>${HELP.map(([t, d]) => `<dt><a data-t="${t}">${t}</a></dt><dd>${esc(d)}</dd>`).join('')}</dl>
+    <h2>Good to know</h2>
+    <p>Tables show up to 2000 rows; filter to narrow them down. Nothing you do here changes any file. The board data is built into this page, so it shows the builds as they were when the page was made; load a newer builds.json to see later changes.</p>
+  </div>`;
+  m.querySelectorAll('.card').forEach(c => c.onclick = () => { cur = BOARDS[+c.dataset.i]; $('#board').value = c.dataset.i; focus = null; tab = 'Summary'; render(); });
+  m.querySelectorAll('a[data-t]').forEach(a => a.onclick = () => { tab = a.dataset.t; render(); });
+}
+function Summary(m, g, ix){
+  const f = g.erc?.findings || [], sev = s => f.filter(x => x.severity === s).length, waived = f.filter(x => x._waived).length;
+  const tiles = [['Components', g.components.length], ['Nets', g.nets.length], ['Pin edges', g.pins.length], ['Findings', f.length], ['Errors', sev('error')], ['Warnings', sev('warning')], ['Waived', waived]];
+  if (g.ext?.panel?.wires) tiles.push(['Wires', g.ext.panel.wires.length]);
+  m.innerHTML = `<div class="tiles">${tiles.map(t => `<div class="tile"><b>${t[1]}</b><span>${t[0]}</span></div>`).join('')}</div>`;
+  const cnt = (arr, k) => Object.entries(arr.reduce((a, x) => (a[k(x)] = (a[k(x)]||0) + 1, a), {})).sort((a,b) => b[1]-a[1]);
+  const two = document.createElement('div'); two.className = 'row';
+  const c1 = document.createElement('div'); c1.className = 'col'; c1.innerHTML = '<h2>Component types</h2>';
+  c1.append(table([['k','Type'],['v','Count']], cnt(g.components, c => c.element_type || 'unknown').map(([k,v]) => ({k,v}))));
+  const c2 = document.createElement('div'); c2.className = 'col'; c2.innerHTML = '<h2>Net classes</h2>';
+  c2.append(table([['k','Class'],['v','Count']], cnt(g.nets, n => n.net_class ? n.net_class + (n.voltage != null ? ` ${n.voltage} V` : '') : 'unclassified').map(([k,v]) => ({k,v}))));
+  two.append(c1, c2); m.append(two);
+}
+function Components(m, g, ix){
+  const rows = g.components.map(c => ({...c, ref: c.label, nets: new Set((ix.compNets[c.id]||[]).map(p => p.target)).size, pins: (ix.compNets[c.id]||[]).length}));
+  const cols = [['ref','Ref'],['element_type','Type'],['part_number','Part number'],['manufacturer','Maker'],['value','Value'],['description','Description'],['pins','Pins'],['nets','Nets'],['sheet','Sheet']];
+  let holder = document.createElement('div');
+  m.append(searchBox('Filter by ref, part number, description…', q => { const r = rows.filter(x => [x.ref,x.part_number,x.description,x.element_type,x.value].join(' ').toLowerCase().includes(q)); holder.replaceChildren(table(cols, r, open)); }), holder);
+  const open = c => { focus = {kind:'comp', id: c.id}; tab = 'Neighbourhood'; render(); };
+  holder.append(table(cols, rows, open));
+}
+function Nets(m, g, ix){
+  const rows = g.nets.map(n => ({...n, members: (ix.netMembers[n.id]||[]).length, list: (ix.netMembers[n.id]||[]).map(p => refOf(p.source) + '.' + p.pin).join(', ')}));
+  const cols = [['label','Net'],['net_class','Class', nclass],['members','Pins'],['list','Members', x => `<span class="mute">${esc(x.list.length > 220 ? x.list.slice(0,220) + '…' : x.list)}</span>`]];
+  const holder = document.createElement('div'); const open = n => { focus = {kind:'net', id: n.id}; tab = 'Neighbourhood'; render(); };
+  m.append(searchBox('Filter by net name, class or member…', q => holder.replaceChildren(table(cols, rows.filter(x => [x.label,x.net_class,x.list].join(' ').toLowerCase().includes(q)), open))), holder);
+  holder.append(table(cols, rows, open));
+}
+function Neighbourhood(m, g, ix){
+  const bar = document.createElement('div'); bar.className = 'bar';
+  const opts = g.components.map(c => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('') + g.nets.map(n => `<option value="${esc(n.id)}">net ${esc(n.label)}</option>`).join('');
+  if (!focus){ const hub = Object.keys(ix.compNets).sort((a,b) => ix.compNets[b].length - ix.compNets[a].length)[0]; focus = {kind:'comp', id: hub}; }
+  bar.innerHTML = `<span class="mute">Centre on</span> <input list="nodes" id="pick" value="${esc(focus.kind==='comp' ? ix.comp[focus.id]?.label : 'net ' + ix.net[focus.id]?.label)}" style="min-width:240px"><datalist id="nodes">${opts}</datalist><span class="mute">Click a node to re-centre. Grey = components; nets: blue = signal, orange = power/line, green = ground/earth.</span>`;
+  m.append(bar);
+  bar.querySelector('#pick').onchange = e => { const v = e.target.value; const c = g.components.find(x => x.label === v); const n = g.nets.find(x => 'net ' + x.label === v);
+    if (c) focus = {kind:'comp', id:c.id}; else if (n) focus = {kind:'net', id:n.id}; else return; render(); };
+  // build 2-hop neighbourhood
+  const nodes = new Map(), edges = [];
+  const addN = (id, kind, ring) => { if (!nodes.has(id)) nodes.set(id, {id, kind, ring}); };
+  addN(focus.id, focus.kind, 0);
+  if (focus.kind === 'comp'){
+    (ix.compNets[focus.id]||[]).forEach(p => { addN(p.target, 'net', 1); edges.push([focus.id, p.target, p.pin]); });
+    [...nodes.values()].filter(n => n.ring === 1).forEach(n => (ix.netMembers[n.id]||[]).forEach(p => { if (p.source !== focus.id){ addN(p.source, 'comp', 2); edges.push([n.id, p.source, p.pin]); } }));
+  } else {
+    (ix.netMembers[focus.id]||[]).forEach(p => { addN(p.source, 'comp', 1); edges.push([focus.id, p.source, p.pin]); });
+  }
+  const ring2 = [...nodes.values()].filter(n => n.ring === 2), ring1 = [...nodes.values()].filter(n => n.ring === 1);
+  const W = 1200, H = 560, cx = W/2, cy = H/2;
+  const place = (arr, r) => arr.forEach((n,i) => { const a = (i / Math.max(arr.length,1)) * Math.PI * 2 - Math.PI/2; n.x = cx + Math.cos(a) * r * 1.9; n.y = cy + Math.sin(a) * r; });
+  const c0 = nodes.get(focus.id); c0.x = cx; c0.y = cy;
+  // order ring2 by their parent net so they cluster
+  if (ring2.length){ const parent = {}; edges.forEach(([a,b]) => { if (nodes.get(b)?.ring === 2 && parent[b] == null) parent[b] = ring1.findIndex(n => n.id === a); }); ring2.sort((a,b) => parent[a.id] - parent[b.id]); }
+  place(ring1, ring2.length ? 120 : 230); place(ring2, 245);
+  const label = n => n.kind === 'comp' ? ix.comp[n.id]?.label ?? refOf(n.id) : ix.net[n.id]?.label ?? refOf(n.id);
+  const big = nodes.size > 260;
+  let s = `<svg viewBox="0 0 ${W} ${H}">`;
+  edges.forEach(([a,b]) => { const A = nodes.get(a), B = nodes.get(b); s += `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="var(--line)" />`; });
+  nodes.forEach(n => { const isNet = n.kind === 'net', net = isNet ? ix.net[n.id] : null;
+    const col = isNet ? (net?.net_class === 'ground' || net?.net_class === 'protective_earth' ? '#6b8e23' : net?.net_class ? '#d2691e' : 'var(--acc)') : '#8a8a85';
+    s += `<g data-id="${esc(n.id)}" data-k="${n.kind}" style="cursor:pointer"><circle cx="${n.x}" cy="${n.y}" r="${n.ring===0?9:isNet?5:4}" fill="${col}"/>` + ((!big || n.ring < 2) ? `<text x="${n.x+7}" y="${n.y+4}">${esc(label(n))}</text>` : `<title>${esc(label(n))}</title>`) + `</g>`; });
+  s += '</svg>';
+  const wrap = document.createElement('div'); wrap.innerHTML = s; m.append(wrap);
+  wrap.querySelectorAll('g').forEach(el => el.onclick = () => { focus = {kind: el.dataset.k, id: el.dataset.id}; render(); });
+  // details
+  const det = document.createElement('div'); det.innerHTML = '<h2>Connections</h2>';
+  if (focus.kind === 'comp'){
+    const c = ix.comp[focus.id] || {};
+    det.innerHTML += `<p><b>${esc(c.label)}</b> ${esc(c.element_type||'')} · ${esc(c.part_number||'')} ${esc(c.description||'')}${c.unconnected_pins?.length ? ` · <span class="mute">unconnected: ${esc(c.unconnected_pins.join(', '))}</span>` : ''}</p>`;
+    det.append(table([['pin','Pin'],['net','Net'],['cls','Class', x => x.cls],['others','Also on this net']], (ix.compNets[focus.id]||[]).map(p => ({pin:p.pin, net: ix.net[p.target]?.label, cls: nclass(ix.net[p.target]||{}), others: (ix.netMembers[p.target]||[]).filter(q => q.source !== focus.id).map(q => refOf(q.source)+'.'+q.pin).slice(0,30).join(', ')}))));
+  } else {
+    const n = ix.net[focus.id] || {}; det.innerHTML += `<p><b>${esc(n.label)}</b> ${nclass(n)}${n.net_class_source ? ` <span class="mute">(${esc(n.net_class_source)})</span>` : ''}</p>`;
+    det.append(table([['ref','Component'],['pin','Pin'],['type','Type']], (ix.netMembers[focus.id]||[]).map(p => ({ref: refOf(p.source), pin: p.pin, type: ix.comp[p.source]?.element_type}))));
+  }
+  m.append(det);
+}
+function Findings(m, g, ix){
+  const f = (g.erc?.findings || []).map(x => ({...x, subject: x.ref || (x.refs||[]).join(', ') || x.net || x.lib_ref || x.mpn || x.wire || '', w: x._waived ? 'waived' : ''}));
+  const bar = document.createElement('div'); bar.className = 'bar'; let sev = 'all', q = '', hideW = false;
+  bar.innerHTML = ['all','error','warning','review','info'].map(s => `<button data-s="${s}" class="${s==='all'?'on':''}">${s}</button>`).join('') + ` <label><input type="checkbox" id="hw"> hide waived</label> <input placeholder="Filter text…" id="fq" style="min-width:240px">`;
+  const holder = document.createElement('div');
+  const cols = [['severity','Severity', x => sevPill(x.severity)],['rule','Rule'],['subject','Subject'],['detail','Detail', x => esc(x.detail)],['w','Waiver', x => x.w ? '<span class="pill waived">waived</span>' : '']];
+  const draw = () => holder.replaceChildren(table(cols, f.filter(x => (sev==='all'||x.severity===sev) && (!hideW||!x._waived) && [x.rule,x.subject,x.detail].join(' ').toLowerCase().includes(q))));
+  bar.querySelectorAll('button').forEach(b => b.onclick = () => { sev = b.dataset.s; bar.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  bar.querySelector('#hw').onchange = e => { hideW = e.target.checked; draw(); }; bar.querySelector('#fq').oninput = e => { q = e.target.value.toLowerCase(); draw(); };
+  m.append(bar, holder); draw();
+}
+function WhereUsed(m){
+  const wu = {};
+  BOARDS.forEach(b => b.graph.components.forEach(c => { if (c.part_number){ ((wu[c.part_number] ??= {})[b.graph.board] ??= []).push(c.label); } }));
+  const rows = Object.entries(wu).map(([pn, d]) => ({pn, boards: Object.keys(d).length, qty: Object.values(d).reduce((a,r) => a + r.length, 0), where: Object.entries(d).map(([b,r]) => `${b}: ${r.sort((x,y)=>x.localeCompare(y,undefined,{numeric:true})).join(', ')}`).join(' | ')}));
+  const cols = [['pn','Part number'],['boards','Boards'],['qty','Qty'],['where','Where used', x => `<span class="mute">${esc(x.where)}</span>`]];
+  const holder = document.createElement('div');
+  m.append(searchBox('Filter by part number or ref…', q => holder.replaceChildren(table(cols, rows.filter(x => (x.pn + ' ' + x.where).toLowerCase().includes(q))))), holder);
+  holder.append(table(cols, rows.sort((a,b) => b.boards - a.boards || b.qty - a.qty)));
+}
+function Wires(m, g){
+  const rows = (g.ext?.panel?.wires || []).map(w => ({...w, a: w.ends?.[0] ? `${w.ends[0].device}:${w.ends[0].pin ?? w.ends[0].port ?? ''}` : '', b: w.ends?.[1] ? `${w.ends[1].device}:${w.ends[1].pin ?? w.ends[1].port ?? ''}` : '', more: (w.ends||[]).slice(2).map(e => `${e.device}:${e.pin ?? ''}`).join(', '), sh: (w.sheets||[]).join(' ')}));
+  const cols = [['number','Wire'],['gauge','AWG'],['color','Colour'],['field','Field', x => x.field ? 'yes' : ''],['a','End A'],['b','End B'],['more','More ends'],['net','Net'],['sh','Sheets']];
+  const holder = document.createElement('div');
+  m.append(searchBox('Filter by wire number, device or net…', q => holder.replaceChildren(table(cols, rows.filter(x => [x.number,x.a,x.b,x.more,x.net,x.color].join(' ').toLowerCase().includes(q))))), holder);
+  holder.append(table(cols, rows));
+}
+fillBoards();
+</script></body></html>
