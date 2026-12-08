@@ -643,7 +643,7 @@ def propose(folder, files):
         if f.get('_taken'): r = 'BOM not attached: ' + f['_taken']
         elif f.get('_bom_scores'): r += ': designator overlap with boards ' + ', '.join(f'{s:.2f}' for s, _ in f['_bom_scores'][:3])
         unplaced.append(dict(path=f['path'], reason=r))
-    _supporting(out, files, unplaced)
+    _supporting(out, files, unplaced, folder)
     return out, unplaced
 
 
@@ -659,7 +659,18 @@ def _depth(a, b):
     return n
 
 
-def _supporting(groups, files, unplaced):
+def _bundle_manifest(path):
+    """A PCB bundle's members list (members.csv, perhaps renamed): header filename,role,..."""
+    if not path.lower().endswith('.csv'): return False
+    try:
+        with open(path, encoding='utf-8-sig', errors='replace') as fh:
+            head = fh.readline().strip().lower().replace(' ', '')
+    except OSError:
+        return False
+    return head.startswith('filename,role')
+
+
+def _supporting(groups, files, unplaced, folder):
     """Each panel's "supporting" files: the job's other documents (field wiring, P&ID, equipment BOM, specs,
     datasheets.csv, ...) that a split copies along with the panel. A file goes to the panels nearest to it in
     the folder tree; a file nearer to a board's files, or whose name carries a board's number, is left out. A
@@ -686,7 +697,7 @@ def _supporting(groups, files, unplaced):
     for g in panels: g['supporting'] = []
     for f in files:
         p = f['path']
-        if p in taken or _base(p).lower() in NOT_SUPPORTING: continue
+        if p in taken or _base(p).lower() in NOT_SUPPORTING or _bundle_manifest(os.path.join(folder, p)): continue
         if f['kind'].startswith('Altium') or f['kind'] in ALTIUM_UNREAD.values() or f['kind'].startswith('netlist'): continue
         name = _base(p).lower()
         if any(t in name for t in btok): continue
@@ -823,6 +834,9 @@ def write_job(folder, replace=False):
             if len(role.get('schematic', [])) != 1 or len(role.get('bom', [])) != 1:
                 sys.exit(f'refused: panel {g["name"]} needs exactly one "schematic" and one "bom" member')
             P = dict(schematic=role['schematic'][0], bom=role['bom'][0], revision=g.get('revision', ''))
+            fw = [x for x in g.get('supporting', []) if x.lower().endswith('.pdf')
+                  and re.search(r'field[\s_-]*(device[\s_-]*)?wiring', _base(x), re.I)]
+            if len(fw) == 1: P['field_wiring'] = fw[0]
             job['panels'][g['name']] = P
         added.append(f'{g["kind"]} {g["name"]}')
     warns = _duplicates(job, {g['name'] for g in conf}, folder)
@@ -863,13 +877,17 @@ def _duplicates(job, new_names, folder):
 
 def _split_target(g, path):
     """Where --split puts a group's file, relative to its new folder: board files under files/; a panel's
-    members at the top; its supporting files at the same place relative to the panel's members' folder
-    (field wiring/x.pdf stays in field wiring/), or at the top when they sit elsewhere."""
+    drawings and supporting files keep their layout below the folder they all share (4UV/files/x.pdf and
+    4UV/where-used/y.csv become files/x.pdf and where-used/y.csv)."""
     if g.get('kind') == 'board': return 'files/' + _base(path)
-    home = os.path.dirname(next((m['path'] for m in g.get('members', [])), ''))
-    if home and path.startswith(home + '/'): return path[len(home) + 1:]
-    if not home and path not in {m['path'] for m in g.get('members', [])}: return path
-    return _base(path)
+    paths = [m['path'] for m in g.get('members', [])] + list(g.get('supporting', []))
+    dirs = [[x for x in os.path.dirname(p).split('/') if x] for p in paths]
+    root = []
+    for parts in zip(*dirs) if dirs else []:
+        if len(set(parts)) != 1: break
+        root.append(parts[0])
+    pre = '/'.join(root)
+    return path[len(pre) + 1:] if pre else path
 
 
 def split(folder, dest=None):
