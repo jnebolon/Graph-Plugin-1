@@ -1,6 +1,6 @@
 ---
 name: pcb-graph
-description: Builds the board graph (board-graph/builds.json) for a PCB bundle from its Altium .SchDoc sheets, netlist and BOM, cross-checks the three, and compares the new build with the last one. Graph only; design findings are a separate step. Use when the user says "build the board graph for this PCB", "make a new build", "rebuild the PCB graph", "/pcb-graph", or points at a PCB bundle folder (SchDocs, .NET, BOM, schematic PDF).
+description: Builds the board graph (board-graph/builds.json) for a PCB bundle from its Altium .SchDoc sheets, netlist and BOM, cross-checks the three, and compares the new build with the last one. Also gets missing datasheets into PDF Swallow the way panel-parts does. Graph only; design findings are a separate step. Use when the user says "build the board graph for this PCB", "make a new build", "rebuild the PCB graph", "/pcb-graph", or points at a PCB bundle folder (SchDocs, .NET, BOM, schematic PDF).
 ---
 
 # PCB board graph
@@ -36,7 +36,13 @@ A **PCB bundle** is a folder with the board's files in `files/` (or loose in the
 
    The build's `erc.findings` is empty: design findings are a separate step, so do not append a build to a bundle whose latest build has findings and waivers the user still relies on without saying that the viewer will show none for the new build.
 
-5. **Refresh the viewer** with the board-viewer skill. After `--append` (or for a new bundle) the viewer shows the new build; `plugin_build.json` can also be opened with the viewer's **Load builds.json** button.
+5. **Datasheets (same as panel-parts, section A).** Write a boards-only `job.json` for the bundle so the panel-parts scripts run on it unchanged:
+   ```
+   python3 -I _board-viewer/tools/pcb_graph.py "<bundle>" --job-json
+   ```
+   It lists the `.SchDoc` sheets, netlist and BOM under `boards` and never replaces an existing `job.json`. Then follow the `panel-parts` skill, section A, with `--job "<bundle>"`: `bom_parts.py` for the part list, `check_bom` and `list_documents` saved to `<bundle>/_panel-review/work/`, `ds_coverage.py --stems` (active parts required; resistors, capacitors, ferrites, test points, fiducials, holes and the bare board optional), confirm `check` rows, download the `required` + `missing` parts into `<bundle>/specs/` with `specs/manifest.csv`, run `ds_verify.py --manifest`, and hand over for upload to PDF Swallow. After the user says the uploads are processed, fix part numbers as in panel-parts section B. Section C (parts.json) is panel-only; skip it.
+
+6. **Refresh the viewer** with the board-viewer skill. After `--append` (or for a new bundle) the viewer shows the new build; `plugin_build.json` can also be opened with the viewer's **Load builds.json** button.
 
 ## Cross-checks (graph.cross_checks)
 
@@ -59,5 +65,6 @@ Recorded when the graph is built, so you know the three sources agree. They are 
 
 - Never overwrite or rewrite an existing `builds.json` without the user's go-ahead; `--append` is the only way the script changes it.
 - Waivers, sign-offs and design findings are outside this skill; it only reads `net_annotations.csv`.
+- The datasheet step adds `job.json`, `_panel-review/work/` and `specs/` to the bundle; nothing else in the bundle changes. Uploading to PDF Swallow is the user's step, as in panel-parts.
 - Do not edit the bundle's drawings, BOM, netlist or the CSV records listed above.
 - Keep the plugin org-neutral: no customer names in anything under `skills/`.

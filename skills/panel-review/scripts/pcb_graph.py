@@ -1,6 +1,7 @@
 """Board graph (builds.json) for a PCB bundle: Altium .SchDoc sheets + netlist + BOM -> board-graph/0.
 
     python pcb_graph.py <bundle> [<bundle> ...] [--append] [--out <file>] [--quiet]
+    python pcb_graph.py <bundle> --job-json     (boards-only job.json for the datasheet steps; see write_job)
 
 A bundle is a folder holding (in <bundle>/files/ or the bundle folder itself) the board's .SchDoc
 sheets, its exported netlist (.NET), its BOM (.xlsx/.xlsm/.csv) and the schematic PDF. The PDF is
@@ -597,6 +598,27 @@ def compare(old, new):
 
 
 # ---------------------------------------------------------------------------------------- main
+def write_job(bundle):
+    """Write a boards-only job.json for the bundle, so the panel-parts datasheet steps (bom_parts.py,
+    ds_coverage.py, ds_verify.py) run on it unchanged with --job <bundle>. Never replaces a job.json."""
+    bundle = Path(bundle)
+    jf = bundle / 'job.json'
+    if jf.exists():
+        print(f'  {jf} exists, left as it is')
+        return jf
+    M = find_members(bundle)
+    if not M['schdoc']:
+        raise SystemExit(f'{bundle.name}: no .SchDoc files in {M["root"]}')
+    rel = lambda p: p.relative_to(bundle).as_posix() if p else None
+    name = re.sub(r'[^A-Za-z0-9._-]+', '_', bundle.name).strip('_') or 'board'
+    board = dict(schdoc=[rel(p) for p in M['schdoc']], netlist=rel(M['netlist']), bom=rel(M['bom']))
+    job = dict(job=bundle.name, cad='altium', panels={}, boards={name: {k: v for k, v in board.items() if v}},
+               datasheet_index='datasheets.csv', pn_aliases={})
+    jf.write_text(json.dumps(job, indent=1, ensure_ascii=False), encoding='utf-8')
+    print(f'  wrote {jf} (board {name})')
+    return jf
+
+
 def run(bundle, append=False, out=None, quiet=False):
     bundle = Path(bundle)
     bg = bundle / 'board-graph'
@@ -630,7 +652,7 @@ def run(bundle, append=False, out=None, quiet=False):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
-    append = '--append' in args; quiet = '--quiet' in args
+    append = '--append' in args; quiet = '--quiet' in args; job_only = '--job-json' in args
     out = None
     if '--out' in args:
         i = args.index('--out'); out = args[i + 1]; del args[i:i + 2]
@@ -640,4 +662,7 @@ if __name__ == '__main__':
     if out and len(bundles) > 1:
         raise SystemExit('--out takes one bundle')
     for b in bundles:
-        run(b, append=append, out=out, quiet=quiet)
+        if job_only:
+            write_job(b)
+        else:
+            run(b, append=append, out=out, quiet=quiet)

@@ -20,7 +20,7 @@ Version 0.6.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-lis
 | `panel-graph` | "build the panel graph" | Extracts the schematics, self-checks, proposes role tags, compares field-wiring documents |
 | `panel-checks` | "run the checks", "find logic faults" | Computed checks plus the manual datasheet-interface review, confirmed on the rendered sheets |
 | `panel-report` | "write up the review" | Tabbed Claude Doc, build/test pack, design-checks CSV, graph viewer; writes `board-graph/builds.json` and refreshes the board graph viewer |
-| `pcb-graph` | "build the board graph for this PCB" | Builds `board-graph/builds.json` for a PCB bundle from its Altium `.SchDoc` sheets, netlist and BOM; cross-checks the three, and compares with the last build instead of overwriting it (graph only, no design findings) |
+| `pcb-graph` | "build the board graph for this PCB" | Builds `board-graph/builds.json` for a PCB bundle from its Altium `.SchDoc` sheets, netlist and BOM; cross-checks the three, and compares with the last build instead of overwriting it and gets missing datasheets into PDF Swallow the same way as `panel-parts` (graph only, no design findings) |
 | `board-viewer` | "open the board graph viewer" | One HTML page with every PCB board and panel graph found in a folder (writes a panel job's `board-graph/builds.json` when needed) |
 
 Claude stops and asks at the points that need you: which panels are in scope, uploading datasheets, confirming the role tags (safety relay, PE bars …), reviewing the datasheet facts, and design-intent questions.
