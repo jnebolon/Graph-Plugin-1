@@ -66,6 +66,11 @@ ATTACH_MARGIN = 0.2       # and beat the runner-up by this much
 COVER_MIN = 0.9           # a sheet "belongs to" a netlist/BOM when this share of its designators is in it
 
 
+
+def usable_name(name):
+    """name with every run of other characters (spaces, brackets) turned into one _, for the refusal hint."""
+    return re.sub(r'[^A-Za-z0-9_.-]+', '_', str(name or '')).strip('_.-') or 'board'
+
 def _natural(s):
     return [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', s)]
 
@@ -788,7 +793,7 @@ def write_job(folder, replace=False):
     names = [g['name'] for g in conf]
     for n in {n for n in names if names.count(n) > 1}: problems.append(f'{n}: more than one confirmed group has this name')
     for g in conf:
-        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', g.get('name') or ''): problems.append(f'{g.get("name")!r}: not a usable name')
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', g.get('name') or ''): problems.append(f'{g.get("name")!r}: not a usable name (letters, digits, _ . - only, starting with a letter or digit; try {usable_name(g.get("name"))!r})')
         if g.get('kind') not in ('board', 'panel'): problems.append(f'{g["name"]}: kind must be board or panel')
         for m in g['members']:
             if not os.path.exists(os.path.join(folder, m['path'])): problems.append(f'{g["name"]}: {m["path"]} not found')
@@ -903,7 +908,7 @@ def split(folder, dest=None):
     dest = os.path.abspath(dest or os.path.join(folder, '_bundles'))
     problems = []
     for g in conf:
-        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', g.get('name') or ''): problems.append(f'{g.get("name")!r}: not a usable name')
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', g.get('name') or ''): problems.append(f'{g.get("name")!r}: not a usable name (letters, digits, _ . - only, starting with a letter or digit; try {usable_name(g.get("name"))!r})')
         elif os.path.exists(os.path.join(dest, g['name'])): problems.append(f'{os.path.join(dest, g["name"])} already exists')
         if g.get('status') == 'conflict': problems.append(f'{g.get("name")}: still marked conflict; split the group in intake.json first')
         base = [_split_target(g, m['path']).lower() for m in g.get('members', [])] + \
