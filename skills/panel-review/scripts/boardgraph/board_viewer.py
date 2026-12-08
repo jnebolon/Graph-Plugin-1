@@ -83,7 +83,9 @@ def main(argv):
                     if not list_only:
                         bp.parent.mkdir(exist_ok=True)
                         panel_to_board_graph.main(str(d), str(bp))
-            if bp.exists() or (src and list_only and convert):
+            if bp.exists() and domains(bp) == {"unreadable"}:
+                actions.append(f"skip bundle {d}: board-graph/builds.json will not load")
+            elif bp.exists() or (src and list_only and convert):
                 bundles.append(d)
     for a in actions:
         print(a)

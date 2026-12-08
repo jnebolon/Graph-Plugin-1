@@ -19,7 +19,7 @@ Version 0.6.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-lis
 | `panel-parts` | "get the datasheets", "the datasheets are uploaded" | Checks what PDF Swallow really covers, downloads and verifies missing datasheets, hands them over for upload, fixes PDF Swallow part numbers, builds parts.json |
 | `panel-graph` | "build the panel graph" | Extracts the schematics, self-checks, proposes role tags, compares field-wiring documents |
 | `panel-checks` | "run the checks", "find logic faults" | Computed checks plus the manual datasheet-interface review, confirmed on the rendered sheets |
-| `panel-report` | "write up the review" | Tabbed Claude Doc, build/test pack, design-checks CSV, graph viewer |
+| `panel-report` | "write up the review" | Tabbed Claude Doc, build/test pack, design-checks CSV, graph viewer; writes `board-graph/builds.json` and refreshes the board graph viewer |
 | `board-viewer` | "open the board graph viewer" | One HTML page with every PCB board and panel graph found in a folder (writes a panel job's `board-graph/builds.json` when needed) |
 
 Claude stops and asks at the points that need you: which panels are in scope, uploading datasheets, confirming the role tags (safety relay, PE bars …), reviewing the datasheet facts, and design-intent questions.
@@ -37,7 +37,7 @@ _panel-review/
   work/                   intermediate JSON, renders
   deliver/                design_checks.csv, build_test_pack.xlsx, panel_graph_viewer.html, devices/wires/nets CSVs, load_budget.csv
   tools/                  copy of the scripts when they run on your computer
-board-graph/builds.json   this job as board graph builds, for the board graph viewer (board-viewer skill)
+board-graph/builds.json   this job as board graph builds, rewritten by every outputs run (board graph viewer)
 ```
 
 The supplied drawings are never modified.
@@ -57,7 +57,7 @@ bom_parts.py   roles.py   markups.py   render.py <panel> <sheet> [zone]   regres
 
 `boardgraph/board_viewer.py <folder>` builds the board graph viewer; `boardgraph/shared_analyses.py <bundle> ...` runs the analyses shared by PCB and panel graphs.
 
-Stage scripts: graph_build, enrich, validate, markups → checks, dschecks, review, deep, collect → export, viewer, build_pack. All read `job.json` / `parts.json` from the job folder (`--job` or `PANEL_JOB`).
+Stage scripts: graph_build, enrich, validate, markups → checks, dschecks, review, deep, collect → export, viewer, build_pack, board_graph. All read `job.json` / `parts.json` from the job folder (`--job` or `PANEL_JOB`).
 
 ## Regression
 
