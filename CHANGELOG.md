@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0 — 2026-12-08
+The plugin builds PCB board graphs (graph only; design findings are a later, separate step).
+- pcb_graph.py (new) and the pcb-graph skill: builds `board-graph/builds.json` (board-graph/0, the shape the board viewer and shared_analyses.py already read) for a PCB bundle from its Altium `.SchDoc` sheets, its `.NET` netlist and its BOM; the schematic PDF is recorded in provenance. Nets and members come from the netlist; pin names, ERC pin types, parameters and footprints from the SchDoc; part numbers, manufacturer and BOM line from the BOM by designator. Nets are classed ground/power (with nominal voltage)/bus from their names, and engineer-confirmed PCB coils from `net_annotations.csv` are applied.
+- Cross-checks, recorded in `graph.cross_checks` (not as findings): SchDoc connectivity against the netlist net by net, netlist parts missing from the sheets, BOM designators not drawn, BOM vs schematic part numbers, BOM quantity vs designator count, DNI parts on the BOM, fitted parts with no BOM line. A netlist/SchDoc disagreement marks the build incomplete.
+- `erc.findings` is left empty.
+- Never overwrites an existing `builds.json`: the new build goes to `board-graph/plugin_build.json` with `plugin_build_compare.md` (connectivity, pins, parts, net classes, cross-checks). `--append` adds it to `builds.json` after the last build. A bundle with no `builds.json` gets one with build 1. Waivers, sign-offs, proposals and attestations are not read or written.
+- Datasheets for PCB bundles use the panel-parts mechanism unchanged: `pcb_graph.py <bundle> --job-json` writes a boards-only `job.json` (never replacing one), then panel-parts section A (`bom_parts.py`, `check_bom`/`list_documents`, `ds_coverage.py --stems`, download, `ds_verify.py`, hand-over for upload) and section B run with `--job <bundle>`. The pcb-graph skill walks through it.
+- board_viewer.py `--list` names PCB bundles (SchDoc + netlist) that have no board graph yet.
+- Validated on two existing bundles: parts, nets, net membership, pin names, ERC pin types and net classes identical to their latest builds; SchDoc and netlist agree on every net.
+- Panel review scripts unchanged (altium.py, bom.py and the check scripts were not edited).
+
 ## 0.8.0 — 2026-12-08
 Every panel review writes its board graph and refreshes the board graph viewer.
 - board_graph.py (new, last step of `run_all.py outputs`): writes `<job>/board-graph/builds.json` from the panel review outputs with `boardgraph/panel_to_board_graph.py` on every run, then rebuilds `board_graph_viewer.html`. When the job's parent folder holds other bundles (folders with `board-graph/builds.json`), the viewer goes in the parent folder with every bundle found there; otherwise in the job folder with this job only. A job whose `builds.json` holds a non-panel build is not written (one line, the stage carries on). Other bundles are only read. Written in place, no temp files. Standard library only.

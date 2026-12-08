@@ -45,6 +45,17 @@ def panel_sources(d):
         + list(deliver.glob("*_fieldwiring_vs_asbuilt.csv"))
 
 
+def pcb_sources(d):
+    """A PCB bundle not yet built: .SchDoc sheets and a netlist in <d>/files/ (or <d>), no builds.json.
+    The viewer does not build it; pcb_graph.py (pcb-graph skill) does."""
+    root = d / "files" if (d / "files").is_dir() else d
+    try:
+        names = [p.suffix.lower() for p in root.iterdir() if p.is_file()]
+    except OSError:
+        return False
+    return ".schdoc" in names and ".net" in names and not (d / "board-graph" / "builds.json").exists()
+
+
 def domains(builds_path):
     try:
         return {(b.get("graph") or {}).get("domain") or "pcb" for b in json.loads(builds_path.read_text(encoding="utf-8"))}
@@ -83,6 +94,8 @@ def main(argv):
                     if not list_only:
                         bp.parent.mkdir(exist_ok=True)
                         panel_to_board_graph.main(str(d), str(bp))
+            if not src and pcb_sources(d):
+                actions.append(f"pcb bundle without a board graph {d}: build it with pcb_graph.py (pcb-graph skill)")
             if bp.exists() and domains(bp) == {"unreadable"}:
                 actions.append(f"skip bundle {d}: board-graph/builds.json will not load")
             elif bp.exists() or (src and list_only and convert):
