@@ -1,6 +1,6 @@
 {
   "name": "panel-review",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Pre-build design review of industrial control panels from E3.series schematic PDFs and BOMs on a connected job folder: datasheets into PDF Swallow, wiring graph, code/datasheet/logic checks, tabbed Claude Doc report and build/test pack; board graphs for Altium PCB bundles.",
   "author": {
     "name": "Expertise Products"
