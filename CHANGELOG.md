@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0 — 2026-12-08
+Splitting a mixed folder copies each panel's supporting documents with it.
+- intake.py survey: each panel group gets a `supporting` list, shown as `+ supporting:` lines: the folder's other documents (field wiring, P&ID, equipment BOM, IO lists, datasheets.csv …) that go with that panel. Files go to the nearest panels in the folder tree; a name with a word only some panels have (north/south) goes to those panels only, anything else to every nearest panel (shared). Files near a board's files, named with a board's number, Altium files, `job.json`, `members.csv`, unplaced E3 schematics, and files above both boards and panels are left out.
+- intake.py `--split`: copies each panel's `supporting` files too, keeping their sub-folder under the panel's drawings (`field wiring/…`). The split folder's intake.json keeps the list. Originals are only read; refuses if two files would land on one name.
+- panel-setup skill: show the supporting list when confirming; no more copying by hand. job-config.md documents the rules.
+- Validated on mixed test folders (flat and in sub-folders) with two PCB bundles and two panels with shared and per-panel documents: each panel got its own field wiring plus the shared P&ID, equipment BOM and IO list; no board file went to a panel.
+
 ## 0.12.0 — 2026-12-08
 panel-setup splits a folder that holds several boards, or boards and panels, mixed together.
 - intake.py `--split <folder> [--dest <parent>]` (new): copies each confirmed group's files into its own bundle folder, `<dest>/<name>/` (board files under `files/`; default `<folder>/_bundles/`), and writes that folder's intake.json and job.json. The original files are only read. Refuses, copying nothing, when a target folder exists, a group is still conflict, or two members share a file name.
