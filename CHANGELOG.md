@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 — 2026-12-08
+The board graph viewer ships with the plugin.
+- board-viewer skill (new): "open the board graph viewer" finds every bundle with `board-graph/builds.json` in a folder (up to three levels down), refreshes a panel job's `board-graph/builds.json` when the panel review outputs are newer, and writes one self-contained `board_graph_viewer.html` with the latest build of each board and panel (Home, Summary, Components, Nets, Neighbourhood, Findings, Where-used, Wires). Can publish it as a private artifact.
+- scripts/boardgraph/ (new): `board_viewer.py` (the entry point), `board_viewer_template.html`, `make_viewer.py`, `panel_to_board_graph.py` (panel review -> board-graph/1 builds, core + `ext.panel`), `shared_analyses.py` (the five analyses on the shared core). Standard library only.
+- Never writes a `builds.json` that holds a PCB build, never writes inside `_panel-review/`. A bundle whose `builds.json` will not load is skipped and named.
+- panel-report hand-over offers the viewer; panel-review lists it.
+
 ## 0.6.1 — 2026-12-07
 A part is not missing until the library has been searched by its family name.
 - ds_coverage.py `--stems`: for every part still `missing`, prints search stems, longest first, cut generically at hyphens, at the end of the leading run of letters, digits and hyphens (underscore, `#`, `.`, `(` and the like start packing, reel or value suffixes), and after each digit run inside the first segment. No stem is shorter than 4 characters, only digits, or ends in an all-digit segment. No vendor tables.

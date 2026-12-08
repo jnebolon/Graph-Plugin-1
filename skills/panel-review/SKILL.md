@@ -20,6 +20,7 @@ Run in order. Each stage has its own skill with the detailed steps; this file is
 | 3. Graph | `panel-graph` | per-panel graph, self-check, field-wiring comparison |
 | 4. Checks | `panel-checks` | all computed findings + findings_manual.json, each confirmed on the drawing |
 | 5. Report | `panel-report` | tabbed Claude Doc, build/test pack, CSVs and viewer in the job folder |
+| Any time | `board-viewer` | board graph viewer with this job next to the PCB boards (`<job>/board-graph/builds.json`) |
 
 When the user asks for "the whole review", run the stages in sequence and stop at each point marked **Ask** in the stage skills. If a stage's outputs already exist in the job folder (`_panel-review/`), read them and resume at the first stage that is incomplete instead of starting over. Say which stage you are resuming.
 
