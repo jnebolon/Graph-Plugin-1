@@ -42,6 +42,7 @@ NO_BOM_KINDS = {'2', '4', '5'}
 UNSUPPORTED = {'26': 'bus', '37': 'bus entry', '215': 'harness connector', '216': 'harness entry',
                '217': 'harness type', '218': 'signal harness'}
 CATEGORIES = [('PCB', 'board'), ('LED', 'led'), ('FID', 'fiducial'), ('TP', 'test_point'), ('FB', 'ferrite'),
+              ('CR', 'diode'), ('BT', 'battery'), ('B', 'battery'),
               ('SW', 'switch'), ('MH', 'mounting_hole'), ('R', 'resistor'), ('C', 'capacitor'), ('L', 'inductor'),
               ('D', 'diode'), ('Q', 'transistor'), ('U', 'ic'), ('IC', 'ic'), ('J', 'connector'), ('P', 'connector'),
               ('X', 'crystal'), ('Y', 'crystal'), ('F', 'fuse'), ('K', 'relay'), ('T', 'transformer'), ('H', 'mounting_hole')]
@@ -228,6 +229,9 @@ def read_board(files, scope=None):
         if cnt > 1:
             issues.append(dict(type='unsupported_feature', feature='multichannel sheet symbol', sheet=spelled[child],
                                note=f'{cnt} sheet symbols use this file'))
+    if scope == 'global':                   # global names: a net label joins the same-named power port
+        for k in [k for k in names if k[0] == 'label']:
+            if ('power', k[1]) in names: uf.union(k, ('power', k[1]))
     for child, nm, key in entries:          # the symbol's file name may carry a path; match on the file name
         base = os.path.basename((child or '').replace('\\', '/')).lower()
         k = child_ports.get((base, (nm or '').lower()))
@@ -259,7 +263,7 @@ def board_bom(comps, dni=DEFAULT_DNI):
     lines, excluded = collections.OrderedDict(), []
     for ref in sorted(comps, key=_natural):
         c = comps[ref]; p = c['params']; r = c['rec']
-        pn = (p.get('Manufacturer Part Number') or '').strip()
+        pn = (p.get('Manufacturer Part Number') or '').strip().lstrip("'")   # '885012205037: a pasted Excel text mark
         why = None
         if re.search(dni, p.get('Comment') or '', re.I): why = 'do not install (Comment)'
         elif c['kind'] in NO_BOM_KINDS: why = f"component kind: {KIND.get(c['kind'], c['kind'])}"
@@ -284,7 +288,9 @@ def read_netlist(path):
     or classic Protel ([ component ] blocks, then ( net ) blocks of REF-pin lines). {} if not recognised."""
     t = open(path, encoding='latin-1').read(); out = {}
     if t.lstrip().startswith('ACCEL_ASCII') or '(net "' in t:
-        for m in re.finditer(r'\(net\s+"((?:[^"\\]|\\.)*)"(.*?)(?=\(net\s+"|\Z)', t, re.S):
+        # a backslash in an ACCEL net name is Altium's overbar mark (F\T\D\I\_\R\E\S\E\T\), not an escape:
+        # the name ends at the next quote
+        for m in re.finditer(r'\(net\s+"([^"]*)"(.*?)(?=\(net\s+"|\Z)', t, re.S):
             out[m.group(1)] = {f'{a}:{b}' for a, b in re.findall(r'\(node\s+"([^"]*)"\s+"([^"]*)"\)', m.group(2))}
         return out
     if re.search(r'(?m)^\s*\[\s*$', t) and not re.search(r'(?m)^\s*\{I\s', t):
@@ -309,8 +315,15 @@ def read_netlist(path):
 
 def netlist_mismatch(graph_nets, ref_nets):
     """Every net (2+ pins on either side) whose pin set differs between the graph and the export."""
+    drawn = {p for n in graph_nets for p in n['pins']}
+
+    def pad(p):
+        """A footprint with two pads for one drawn pin (a connector's two Shell tabs) puts REF:Shell_1 in
+        the netlist beside REF:Shell. Read such a pad as its drawn pin when only the pin is drawn."""
+        m = re.match(r'(.+)_\d+$', p)
+        return m.group(1) if m and p not in drawn and m.group(1) in drawn else p
     mine = {frozenset(n['pins']): n for n in graph_nets if len(n['pins']) > 1}
-    theirs = {frozenset(v): k for k, v in ref_nets.items() if len(v) > 1}
+    theirs = {frozenset(pad(p) for p in v): k for k, v in ref_nets.items() if len(v) > 1}
     pin_net = {p: n for n in graph_nets for p in n['pins']}
     out = []
     for s, name in sorted(theirs.items(), key=lambda kv: kv[1]):
