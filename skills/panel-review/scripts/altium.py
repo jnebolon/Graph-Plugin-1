@@ -234,11 +234,12 @@ def read_board(files, scope=None):
         if k: uf.union(key, k)
         else: issues.append(dict(type='sheet_entry_unlinked', sheet=child, entry=nm,
                                  note='no same-named port in that sheet, or the sheet is not in "schdoc"; this connection is missing'))
-    groups = collections.defaultdict(lambda: dict(pins=set(), names=set()))
+    groups = collections.defaultdict(lambda: dict(pins=set(), names=set(), wired=False))
     for key in list(uf.p):
         root = uf.find(key)
         if key[0] == 'pin': groups[root]['pins'].add(key[1:])
         if key in names: groups[root]['names'] |= names[key]
+        else: groups[root]['wired'] = True       # a wire, label, port or sheet entry: a lone pin here is a net
     nets = [g for g in groups.values() if g['pins']]
     return comps, pin_names, nets, issues, scope
 

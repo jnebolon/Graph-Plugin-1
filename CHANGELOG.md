@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 — 2026-12-08
+PCB board graphs from the .SchDoc sheets alone.
+- pcb_graph.py: the netlist and the BOM are optional. Without a netlist, nets come from the .SchDoc sheets (named as Altium's netlist names them: power port, net label, port, sheet entry; two different names in one tier fall back to `Net<REF>_<pin>`; a pin with only a wire stub is a single-pin net, a bare pin is not). Without a BOM, part numbers, manufacturer and BOM lines come from the sheets' parameters (`altium.board_bom`). When either file is present it is cross-checked as before. Checks that could not run are listed in `graph.cross_checks.skipped`, and `conventions.sources` says where the nets and part numbers came from.
+- altium.py: `read_board` groups carry `wired` (a wire, label, port or sheet entry touches the group). Nothing else changes; panel and board graphs are as before.
+- Validated on two reference bundles with the netlist and BOM removed: parts, part numbers, net names, net membership, pin names, ERC pin types and net classes match their netlist builds. One bundle gains 4 single-pin nets (wire stubs on unused IC pins) that its ACCEL netlist export leaves out; the other bundle's Protel netlist includes its 72 single-pin nets and matches exactly.
+- pcb-graph skill: only the .SchDoc sheets are required. board_viewer.py `--list` names a folder with .SchDoc sheets and no board graph as a PCB bundle to build (it no longer needs a .NET).
+
 ## 0.9.1 — 2026-12-08
 A part is covered when PDF Swallow has a document filed under its exact part number, even if check_bom matched something else.
 - ds_coverage.py: when check_bom finds a part only by content or file name (a family or a sibling document), the saved list_documents replies for that part are read too. A document whose own primary part number equals the BOM part number (often hand-assigned, which check_bom does not see) makes the part `covered`, listed first with `match_method` `list_documents`. Before, such parts stayed `check`.

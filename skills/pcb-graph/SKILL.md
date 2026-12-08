@@ -1,24 +1,26 @@
 ---
 name: pcb-graph
-description: Builds the board graph (board-graph/builds.json) for a PCB bundle from its Altium .SchDoc sheets, netlist and BOM, cross-checks the three, and compares the new build with the last one. Also gets missing datasheets into PDF Swallow the way panel-parts does. Graph only; design findings are a separate step. Use when the user says "build the board graph for this PCB", "make a new build", "rebuild the PCB graph", "/pcb-graph", or points at a PCB bundle folder (SchDocs, .NET, BOM, schematic PDF).
+description: Builds the board graph (board-graph/builds.json) for a PCB bundle from its Altium .SchDoc sheets (netlist and BOM optional, cross-checked when present), and compares the new build with the last one. Also gets missing datasheets into PDF Swallow the way panel-parts does. Graph only; design findings are a separate step. Use when the user says "build the board graph for this PCB", "make a new build", "rebuild the PCB graph", "/pcb-graph", or points at a PCB bundle folder (SchDocs, .NET, BOM, schematic PDF).
 ---
 
 # PCB board graph
 
 Script: `../panel-review/scripts/pcb_graph.py` (Python 3.9+, needs `openpyxl` for `.xlsx` BOMs). It imports `altium.py`, `bom.py` and `olefile/` from the same folder.
 
-A **PCB bundle** is a folder with the board's files in `files/` (or loose in the folder):
+A **PCB bundle** is a folder with the board's files in `files/` (or loose in the folder). Only the `.SchDoc` sheets are required; the netlist and BOM are optional and, when present, are cross-checked against the sheets.
 
 | File | Used for |
 |---|---|
-| `*.SchDoc` (all sheets) | parts, parameters, footprints, pin names, ERC pin types; nets rebuilt to cross-check the netlist |
-| `*.NET` (Altium ACCEL ASCII or Protel) | the nets and their members (connectivity of record) |
-| BOM `.xlsx` / `.xlsm` / `.csv` | part number, manufacturer, description and BOM line by designator |
-| schematic `.PDF` | listed in provenance (hash), not read |
+| `*.SchDoc` (all sheets, required) | parts, parameters, footprints, pin names, ERC pin types; the nets when there is no netlist |
+| `*.NET` (optional; Altium ACCEL ASCII or Protel) | the nets and their members (connectivity of record), cross-checked net by net against the sheets |
+| BOM `.xlsx` / `.xlsm` / `.csv` (optional) | part number, manufacturer, description and BOM line by designator, cross-checked against the sheets; without it these come from the sheets' Manufacturer Part Number / Manufacturer parameters |
+| schematic `.PDF` (optional) | listed in provenance (hash), not read |
+
+Without a netlist, nets are named the way Altium names them (power port, net label, port, sheet entry; a tier with two different names falls back to `Net<REF>_<pin>`), and a pin with only a wire stub on it is a single-pin net. Some netlist exports leave single-pin nets out, so a SchDoc-only build can have a few more nets than a netlist build of the same board. The checks a missing file would have run are listed in `graph.cross_checks.skipped`; say so in the hand-over.
 
 ## Steps
 
-1. **Find the bundles.** In the folder the user names (or the connected folder, e.g. `pcbbundles`), a bundle is a folder with `.SchDoc` files and a `.NET`. `board_viewer.py <folder> --list` names the ones that have no board graph yet.
+1. **Find the bundles.** In the folder the user names (or the connected folder, e.g. `pcbbundles`), a bundle is a folder with `.SchDoc` files (a `.NET` and BOM are optional). `board_viewer.py <folder> --list` names the ones that have no board graph yet.
 
 2. **Run on the user's computer.** With `device_bash`, check `python3 -c "import openpyxl"`. Copy the plugin's `skills/panel-review/scripts/` folder into `<folder>/_board-viewer/tools/`, skipping files that are already the same. Then, from the folder:
    ```
@@ -50,8 +52,8 @@ Recorded when the graph is built, so you know the three sources agree. They are 
 
 | Rule | Severity | Meaning |
 |---|---|---|
-| `netlist_schdoc_mismatch` | error | a net's pins differ between the netlist and the SchDoc sheets (build marked incomplete) |
-| `netlist_part_not_in_schdoc` | error | a netlist designator is on no sheet (build marked incomplete) |
+| `netlist_schdoc_mismatch` | error (netlist present) | a net's pins differ between the netlist and the SchDoc sheets (build marked incomplete) |
+| `netlist_part_not_in_schdoc` | error (netlist present) | a netlist designator is on no sheet (build marked incomplete) |
 | `bom_designator_not_in_schematic` | warning | the BOM lists a designator that is not drawn |
 | `bom_part_number_differs` | warning | BOM part number differs from the part's Manufacturer Part Number |
 | `bom_quantity_mismatch` | warning | quantity differs from the designator count on a BOM line |
