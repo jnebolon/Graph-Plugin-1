@@ -7,14 +7,16 @@ description: Builds the board graph (board-graph/builds.json) for a PCB bundle f
 
 Script: `../panel-review/scripts/pcb_graph.py` (Python 3.9+, needs `openpyxl` for `.xlsx` BOMs). It imports `altium.py`, `bom.py` and `olefile/` from the same folder.
 
-A **PCB bundle** is a folder with the board's files in `files/` (or loose in the folder):
+A **PCB bundle** is a folder with the board's files in `files/` (or loose in the folder). Only the `.SchDoc` sheets are required; the netlist and BOM are optional and, when present, are cross-checked against the sheets.
 
 | File | Used for |
 |---|---|
-| `*.SchDoc` (all sheets) | parts, parameters, footprints, pin names, ERC pin types; nets rebuilt to cross-check the netlist |
-| `*.NET` (Altium ACCEL ASCII or Protel) | the nets and their members (connectivity of record) |
-| BOM `.xlsx` / `.xlsm` / `.csv` | part number, manufacturer, description and BOM line by designator |
-| schematic `.PDF` | listed in provenance (hash), not read |
+| `*.SchDoc` (all sheets, required) | parts, parameters, footprints, pin names, ERC pin types; the nets when there is no netlist |
+| `*.NET` (optional; Altium ACCEL ASCII or Protel) | the nets and their members (connectivity of record), cross-checked net by net against the sheets |
+| BOM `.xlsx` / `.xlsm` / `.csv` (optional) | part number, manufacturer, description and BOM line by designator, cross-checked against the sheets; without it these come from the sheets' Manufacturer Part Number / Manufacturer parameters |
+| schematic `.PDF` (optional) | listed in provenance (hash), not read |
+
+Without a netlist, nets are named the way Altium names them (power port, net label, port, sheet entry; a tier with two different names falls back to `Net<REF>_<pin>`), and a pin with only a wire stub on it is a single-pin net. Some netlist exports leave single-pin nets out, so a SchDoc-only build can have a few more nets than a netlist build of the same board. The checks a missing file would have run are listed in `graph.cross_checks.skipped`; say so in the hand-over.
 
 ## Steps
 

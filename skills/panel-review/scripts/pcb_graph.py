@@ -4,15 +4,17 @@
     python pcb_graph.py <bundle> --job-json     (boards-only job.json for the datasheet steps; see write_job)
 
 A bundle is a folder holding (in <bundle>/files/ or the bundle folder itself) the board's .SchDoc
-sheets, its exported netlist (.NET), its BOM (.xlsx/.xlsm/.csv) and the schematic PDF. The PDF is
-listed as a member but not read.
+sheets and, optionally, its exported netlist (.NET), its BOM (.xlsx/.xlsm/.csv) and the schematic PDF.
+The PDF is listed as a member but not read. Only the .SchDoc sheets are required: without a netlist the
+nets come from the sheets, without a BOM the part numbers come from the sheets' parameters, and the
+cross-checks that need the missing file are listed in graph.cross_checks.skipped.
 
 What it does, per bundle:
   1. Reads the .SchDoc sheets (altium.read_board) for parts, parameters, pin names and ERC pin types,
      and joins them into nets the way Altium does.
-  2. Reads the netlist. The netlist is the connectivity of record: nets, names and members come from it.
+  2. Reads the netlist, when there is one. The netlist is then the connectivity of record: nets, names and members come from it.
      Every net whose pin set differs between the SchDoc and the netlist is recorded (error).
-  3. Reads the BOM and matches it to the parts by designator. Parts not in the BOM, BOM designators
+  3. Reads the BOM, when there is one, and matches it to the parts by designator. Parts not in the BOM, BOM designators
      not drawn, part numbers that differ between the BOM and the SchDoc, and quantities that do not
      match the designator count are recorded.
   4. Classifies nets (ground, power with nominal voltage, bus) and applies engineer-confirmed PCB-coil
@@ -238,6 +240,31 @@ def active_low(name):
     return bool(re.search(r'\\|^[~!/]|#$', name or ''))
 
 
+def schdoc_nets(groups):
+    """{net name: {'REF:pin'}} from altium.read_board groups, named as Altium's netlist does on the reference
+    bundles: power port, else net label, else port, else sheet entry; when that tier holds two or more
+    different names, the default Net<REF>_<pin> (first pin in natural order). A lone pin is a net only when
+    a wire, label or port touches it (a bare unconnected pin is not)."""
+    out = {}
+    for g in groups:
+        if len(g['pins']) < 2 and not g.get('wired'):
+            continue
+        name = None
+        for kind in ('power', 'label', 'port', 'entry'):
+            got = sorted({n for k, n in g['names'] if k == kind and n})
+            if got:
+                name = got[0] if len(got) == 1 else None
+                break
+        if not name:
+            ref, pin = sorted(g['pins'], key=lambda rp: (natural(rp[0]), natural(rp[1] or '')))[0]
+            name = f'Net{ref}_{pin}'
+        base, i = name, 2
+        while name in out:
+            name = f'{base}#{i}'; i += 1
+        out[name] = {f'{r}:{p}' for r, p in g['pins']}
+    return out
+
+
 def read_annotations(bg):
     out = []
     for a in read_csv(bg / 'net_annotations.csv'):
@@ -270,8 +297,6 @@ def build(bundle, prev=None, created_at=None):
     M = find_members(bundle)
     if not M['schdoc']:
         raise SystemExit(f'{bundle.name}: no .SchDoc files in {M["root"]}')
-    if not M['netlist']:
-        raise SystemExit(f'{bundle.name}: no netlist (.NET) in {M["root"]}')
     bg = bundle / 'board-graph'
     F = Findings()
     files = [str(p) for p in M['schdoc']]
@@ -282,11 +307,16 @@ def build(bundle, prev=None, created_at=None):
     s_nets = [dict(id=altium.net_name(g['names'], g['pins']), signals=[altium.net_name(g['names'], g['pins'])],
                    pins={f'{r}:{p}' for r, p in g['pins']}) for g in s_groups]
 
-    # 2 netlist
-    nl = altium.read_netlist(str(M['netlist']))
-    if not nl:
-        raise SystemExit(f'{bundle.name}: {M["netlist"].name} is not an Altium netlist this reader knows')
-    for m in altium.netlist_mismatch(s_nets, nl):
+    # 2 netlist (optional): connectivity of record when present, else the SchDoc nets
+    skipped = []
+    if M['netlist']:
+        nl = altium.read_netlist(str(M['netlist']))
+        if not nl:
+            raise SystemExit(f'{bundle.name}: {M["netlist"].name} is not an Altium netlist this reader knows')
+    else:
+        nl = schdoc_nets(s_groups)
+        skipped.append('netlist: no .NET in the bundle; nets come from the .SchDoc sheets and are not cross-checked')
+    for m in (altium.netlist_mismatch(s_nets, nl) if M['netlist'] else []):
         if 'netlist_net' in m:
             n = m['netlist_net']
             F.add('netlist_schdoc_mismatch', 'error',
@@ -321,13 +351,17 @@ def build(bundle, prev=None, created_at=None):
         if r not in extras:
             F.add('netlist_part_not_in_schdoc', 'error', f'{r} is in the netlist but on no .SchDoc sheet.', f'ref={r}', dict(refs=[r]), ref=r)
 
-    # 3 BOM
-    bom_rows = parse_bom(str(M['bom']), columns=None, sheet=None, header_row=None) if M['bom'] else []
+    # 3 BOM (optional): when absent, the BOM lines come from the SchDoc part parameters (altium.board_bom)
+    if M['bom']:
+        bom_rows = parse_bom(str(M['bom']), columns=None, sheet=None, header_row=None)
+    else:
+        bom_rows = altium.board_bom(s_comps)[0]
+        skipped.append('bom: no BOM file in the bundle; part numbers and BOM lines come from the .SchDoc parameters, BOM cross-checks not run')
     bom_by_ref = {}
     for r in bom_rows:
         for d in r['designations']:
             bom_by_ref[d.lstrip('!')] = r
-        if r.get('qty_mismatch'):
+        if M['bom'] and r.get('qty_mismatch'):
             F.add('bom_quantity_mismatch', 'warning',
                   f"BOM line {r['pos']} ({r['pn']}): quantity {r['qty']} but {len(r['designations'])} designators ({r['des']}).",
                   f"bom_line={r['pos']}", dict(bom_line=r['pos'], qty=r['qty'], designators=r['designations']), mpn=r['pn'] or None)
@@ -368,7 +402,7 @@ def build(bundle, prev=None, created_at=None):
             model=None, model_status='dnp' if is_dnp else 'passive' if et in PASSIVE else 'mechanical' if et in MECHANICAL else 'none',
             datasheet=None, datasheet_match=None, datasheet_evidence=None,
             bidirectional=False, bidirectional_source=None, pass_through=[], unconnected_pins=[])
-        if b and sch_pn and b['pn'] and re.sub(r'[\s-]', '', b['pn']).lower() != re.sub(r'[\s-]', '', sch_pn).lower():
+        if M['bom'] and b and sch_pn and b['pn'] and re.sub(r'[\s-]', '', b['pn']).lower() != re.sub(r'[\s-]', '', sch_pn).lower():
             F.add('bom_part_number_differs', 'warning',
                   f"{r}: BOM line {b['pos']} says {b['pn']}, the schematic part says {sch_pn}.",
                   f'ref={r}', dict(refs=[r], bom=b['pn'], schdoc=sch_pn), ref=r, mpn=b['pn'])
@@ -376,12 +410,12 @@ def build(bundle, prev=None, created_at=None):
             kind = f" (schematic part kind: {altium.KIND[x['kind']]})" if x['kind'] in altium.NO_BOM_KINDS else ''
             F.add('bom_omission', 'info', f'{r} ({sch_pn}) is not a BOM part: no BOM line for this designator{kind}.',
                   f'ref={r}', dict(refs=[r]), ref=r)
-        if b and is_dnp:
+        if M['bom'] and b and is_dnp:
             F.add('bom_lists_dnp_part', 'warning', f"{r} is marked do-not-install on the schematic ({comment}) but BOM line {b['pos']} lists it.",
                   f'ref={r}', dict(refs=[r], bom_line=b['pos']), ref=r)
     drawn = set(extras)
     for d, b in sorted(bom_by_ref.items(), key=lambda kv: natural(kv[0])):
-        if d not in drawn:
+        if M['bom'] and d not in drawn:
             F.add('bom_designator_not_in_schematic', 'warning', f"BOM line {b['pos']} ({b['pn']}) lists {d}, which is on no .SchDoc sheet.",
                   f'ref={d}', dict(refs=[d], bom_line=b['pos']), ref=d, mpn=b['pn'] or None)
 
@@ -482,7 +516,7 @@ def build(bundle, prev=None, created_at=None):
 
     # provenance + sources
     members = []
-    for role, ps in (('netlist', [M['netlist']]), ('bill_of_materials', [M['bom']] if M['bom'] else []),
+    for role, ps in (('netlist', [M['netlist']] if M['netlist'] else []), ('bill_of_materials', [M['bom']] if M['bom'] else []),
                      ('schematic', M['schdoc']), ('schematic_pdf', M['pdf']), ('prjpcb', [M['prjpcb']] if M['prjpcb'] else [])):
         for p in ps:
             members.append(dict(name=p.name, role=role, size=p.stat().st_size, sha256=sha256_file(p)))
@@ -499,7 +533,7 @@ def build(bundle, prev=None, created_at=None):
         components=comp_list, pins=pins, nets=list(nets.values()),
         erc=dict(count=0, findings=[], by_severity={s: 0 for s in SEV_ORDER}, finding_inputs={},
                  note='Design findings are not computed when the graph is built; they are a separate step.'),
-        cross_checks=dict(count=len(cross), items=cross, by_severity={s: by_sev.get(s, 0) for s in SEV_ORDER}, inputs=F.inputs),
+        cross_checks=dict(count=len(cross), items=cross, skipped=skipped, by_severity={s: by_sev.get(s, 0) for s in SEV_ORDER}, inputs=F.inputs),
         summary=summary, insights=insights, spice=None, spice_validation=None,
         datasheet_coverage=dict(scope='hookup', required=0, found_required=0, found={}, missing={}, skipped=[], complete=None,
                                 note='Not computed by pcb_graph.py: datasheet checks run in the review stages.'),
@@ -508,7 +542,9 @@ def build(bundle, prev=None, created_at=None):
         conventions=dict(
             scope='Schematic-domain only: no SI, PDN impedance/IR-drop, DRC/DFM, thermal or EMI.',
             schema='board-graph/0 - DB-free, per-board, schematic-domain; written by the panel-review plugin (pcb_graph.py).',
-            sources='Nets and members from the exported netlist; pin names, ERC pin types, parameters and footprints from the .SchDoc sheets; part numbers from the BOM by designator.',
+            sources=('Nets and members from the exported netlist' if M['netlist'] else 'Nets and members from the .SchDoc sheets (no netlist in the bundle)')
+                    + '; pin names, ERC pin types, parameters and footprints from the .SchDoc sheets; '
+                    + ('part numbers from the BOM by designator.' if M['bom'] else 'part numbers from the .SchDoc Manufacturer Part Number parameters (no BOM in the bundle).'),
             not_computed='Design findings (erc.findings), datasheet checks, part-library models, SPICE.',
             read_these_attributes_not_heuristics={
                 'pin.polarity': 'anode|cathode|unknown (diodes/LEDs only), from the pin name. null on other parts.',
