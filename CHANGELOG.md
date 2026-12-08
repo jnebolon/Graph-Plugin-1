@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 — 2026-12-08
+No pin on two nets: unlabelled contact terminals, captions and repeated labels.
+- build.py: synthetic names for unlabelled symbol pins are numbered per device and function across the whole drawing (p1, p2, p3 …). They were numbered per detected box, and a contact's two terminals are two boxes, so both ends of every field contact (FAULT, ALARM, level switches, run contacts) were called `p1` and that pin sat on the 24 V common and on the input wire at once.
+- extract.py: a caption that is not a device tag (`ATS FAULT`) drawn closer to a symbol than the nearest tag now names the symbol, instead of the symbol borrowing the tag of the contact below it. Such devices are `field_device`.
+- extract.py: `LS 101 (SYSTEM D)` is read as LS-101 with function `SYSTEM D`, so a tag reused in a second system no longer merges with the first.
+- boardgraph/panel_to_board_graph.py: one label drawn on several terminals of a part (a supply's three `-` outputs) becomes `-#1`, `-#2` in the board graph, with `pin_name` keeping the drawn label; `FAULT/p2` counts as using device pin `p2` for `unconnected_pins`; CSVs are read with `utf-8-sig`, so a freshly exported `load_budget.csv` (with a BOM) no longer fails the conversion.
+- Effect on the reference job: pins on more than one net 23/28 → 0/0; nets unchanged except the re-attributed caption contacts; design-check findings unchanged apart from member lists in one signal-name collision message.
+
 ## 0.7.0 — 2026-12-08
 The board graph viewer ships with the plugin.
 - board-viewer skill (new): "open the board graph viewer" finds every bundle with `board-graph/builds.json` in a folder (up to three levels down), refreshes a panel job's `board-graph/builds.json` when the panel review outputs are newer, and writes one self-contained `board_graph_viewer.html` with the latest build of each board and panel (Home, Summary, Components, Nets, Neighbourhood, Findings, Where-used, Wires). Can publish it as a private artifact.

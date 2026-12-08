@@ -31,7 +31,7 @@ def canon_hash(obj):
 
 def read_csv(p):
     p = Path(p)
-    return list(csv.DictReader(p.open(encoding="utf-8"))) if p.exists() else []
+    return list(csv.DictReader(p.open(encoding="utf-8-sig"))) if p.exists() else []
 
 
 def split_pin(ref, devices):
@@ -56,7 +56,7 @@ def classify_nets(g, pin_edges):
     cat = {t: d["category"] for t, d in g["devices"].items()}
     by_net = defaultdict(list)
     for e in pin_edges:
-        by_net[e["net"]].append((e["dev"], e["pin"]))
+        by_net[e["net"]].append((e["dev"], e.get("pin_name", e["pin"])))
     cls = {}
 
     def setc(n, c, v, src):
@@ -82,7 +82,7 @@ def classify_nets(g, pin_edges):
     # carry through pass-through parts
     dev_pin_net = defaultdict(dict)
     for e in pin_edges:
-        dev_pin_net[e["dev"]].setdefault(e["pin"], e["net"])
+        dev_pin_net[e["dev"]].setdefault(e.get("pin_name", e["pin"]), e["net"])
     pairs = []
     for t, d in g["devices"].items():
         if d["category"] in ("circuit_breaker", "fuse") and len(d["pins"]) == 2:
@@ -148,11 +148,23 @@ def build_panel(job, panel, pcfg, created_at):
             if dev not in devices:
                 unlisted.setdefault(dev, set()).add(pin)
             pin_edges.append({"dev": dev, "pin": pin, "raw": ref, "net": n["id"]})
+    # One label drawn on several physical terminals of a part (a supply's three '-' outputs, which
+    # the panel graph keeps apart as duplicate_pin_label) would otherwise put one pin on several
+    # nets. Number them '-#1', '-#2'; pin_name keeps the drawn label.
+    pin_nets = defaultdict(list)
+    for e in pin_edges:
+        if e["net"] not in pin_nets[(e["dev"], e["pin"])]:
+            pin_nets[(e["dev"], e["pin"])].append(e["net"])
+    for e in pin_edges:
+        e["pin_name"] = e["pin"]
+        ns = pin_nets[(e["dev"], e["pin"])]
+        if len(ns) > 1:
+            e["pin"] = f"{e['pin']}#{ns.index(e['net']) + 1}"
     net_cls = classify_nets(g, pin_edges)
 
     used = defaultdict(set)
     for e in pin_edges:
-        used[e["dev"]].add(e["pin"])
+        used[e["dev"]] |= {e["pin_name"], e["pin_name"].rsplit("/", 1)[-1]}   # 'FAULT/p2' uses device pin p2
 
     components = []
     for t, d in devices.items():
@@ -178,7 +190,7 @@ def build_panel(job, panel, pcfg, created_at):
         })
 
     pins = [{
-        "source": f"C::{e['dev']}", "target": f"N::{e['net']}", "pin": e["pin"], "pin_name": e["pin"],
+        "source": f"C::{e['dev']}", "target": f"N::{e['net']}", "pin": e["pin"], "pin_name": e["pin_name"],
         "electrical": None, "electrical_source": None, "polarity": None, "polarity_source": None,
         "function": None, "function_source": None, "drawn_as": e["raw"],
     } for e in pin_edges]
@@ -238,7 +250,7 @@ def build_panel(job, panel, pcfg, created_at):
             "schema": "board-graph/1 pilot: shared core (components, pins, nets, erc) + ext.<domain>.",
             "absent values": "null, never ''.",
             "net.net_class": "power|ground|bus|ac_line|ac_neutral|protective_earth|null; see net_class_source.",
-            "pin.pin": "panel sub-elements are written ELEMENT/pin, e.g. B-01[RUN]:p2 -> C::B-01 pin RUN/p2; drawn_as keeps the original.",
+            "pin.pin": "panel sub-elements are written ELEMENT/pin, e.g. B-01[RUN]:p2 -> C::B-01 pin RUN/p2; drawn_as keeps the original. A label drawn on several terminals of one part (e.g. a supply's three '-') becomes -#1, -#2; pin_name keeps the label.",
             "component.element_type": "panel category; 'unlisted' = appears on a net but not in the panel device list.",
             "erc.findings": "from design_checks.csv; evidence_hash = sha256 of canonical {rule, subject, detail}.",
         },

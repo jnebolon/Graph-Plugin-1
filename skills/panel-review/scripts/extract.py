@@ -119,6 +119,9 @@ def classify_spans(spans, known_tags):
             s['dev'] = t; s['func'] = None; s['pen'] = 0; out['tag'].append(s); continue
         if re.fullmatch(r'[A-Z]{1,4} \d{2,3}[A-Z]?', t) and s['size'] >= 9.5:
             s['dev'] = t.replace(' ', '-'); s['func'] = None; s['pen'] = 0; s['spaced'] = True; out['tag'].append(s); continue
+        m = re.fullmatch(r'([A-Z]{1,4}) (\d{2,3}[A-Z]?) \((SYSTEM [A-Z0-9]+)\)', t)
+        if m and s['size'] >= 9.5:   # 'LS 101 (SYSTEM D)': same tag reused in another system, kept apart by func
+            s['dev'] = f'{m.group(1)}-{m.group(2)}'; s['func'] = m.group(3); s['pen'] = 0; s['spaced'] = True; out['tag'].append(s); continue
         m = re.match(r'^([A-Z]{1,4}-\d{2,3}[A-Z]?|[A-Z]{1,4}\d{1,3})\s+\(?([A-Z][A-Z0-9 /\-]{1,24})\)?$', t)
         if m and s['size'] >= 8.5:
             s['dev'] = m.group(1); s['func'] = m.group(2); s['pen'] = 12; out['tag'].append(s); continue
@@ -282,10 +285,20 @@ def extract_page(pg, pno, known_tags, pn_set):
                 dd = dist_pt_rect(t['c'][0], t['c'][1], box) + t['pen']
                 if dd <= (45 if t['pen'] == 0 else 95) and (best is None or dd < best[0]): best = (dd, t)
             tag = best[1] if best else None
-        if tag is None:
+            # A caption that is not a device tag ('ATS FAULT') drawn closer to the symbol than the
+            # best tag names this symbol; otherwise the next symbol's tag ('LS 102') is borrowed.
+            if tag is not None:
+                caps = [t for t in texts if t['size'] >= 9.5 and re.fullmatch(r'[A-Z]{2,}(?: [A-Z0-9]{2,}){1,2}', t['t'])
+                        and t['t'] not in pn_set]
+                cap = min(caps, key=lambda t: dist_pt_rect(t['c'][0], t['c'][1], box), default=None)
+                if cap is not None and dist_pt_rect(cap['c'][0], cap['c'][1], box) < best[0] - 4:
+                    tag = None
+                    pin['caption'] = cap['t']
+        if tag is None and 'caption' not in pin:
             tag = nearest(tags, x, y, 60)
-        desc = None
-        if tag is None:
+        desc = pin.pop('caption', None)
+        if desc: pin['captioned'] = True
+        if tag is None and desc is None:
             d_ = nearest([t for t in texts if re.fullmatch(r'[A-Z][A-Z]+(?: [A-Z][A-Z0-9]+){0,2}', t['t']) and t['size'] >= 8.4
                           and t['t'] not in ('NEU', 'GND', 'CW', 'CCW', 'COM', 'NO', 'NC', 'WHT', 'BLK', 'BRN', 'GRN', 'RED', 'BLU', 'YEL', 'PE')], x, y, 80)
             desc = d_['t'] if d_ else None
