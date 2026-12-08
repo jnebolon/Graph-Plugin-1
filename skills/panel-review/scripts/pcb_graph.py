@@ -1,10 +1,12 @@
 """Board graph (builds.json) for a PCB bundle: Altium .SchDoc sheets + netlist + BOM -> board-graph/0.
 
-    python pcb_graph.py <bundle> [<bundle> ...] [--append] [--out <file>] [--quiet]
-    python pcb_graph.py <bundle> --job-json     (boards-only job.json for the datasheet steps; see write_job)
+    python pcb_graph.py <bundle> [<bundle> ...] [--board <name>] [--append] [--out <file>] [--quiet]
 
-A bundle is a folder holding (in <bundle>/files/ or the bundle folder itself) the board's .SchDoc
-sheets and, optionally, its exported netlist (.NET), its BOM (.xlsx/.xlsm/.csv) and the schematic PDF.
+A bundle is a folder holding the board's .SchDoc sheets and, optionally, its exported netlist (.NET),
+its BOM (.xlsx/.xlsm/.csv) and the schematic PDF. Which files belong to the board:
+  - <bundle>/job.json written by panel-setup (intake.py --write-job) has a "boards" entry: its schdoc,
+    netlist, bom and schematic_pdf paths are used. With more than one board, pick one with --board.
+  - no job.json, or one without boards: the files in <bundle>/files/ (else the bundle folder), by extension.
 The PDF is listed as a member but not read. Only the .SchDoc sheets are required: without a netlist the
 nets come from the sheets, without a BOM the part numbers come from the sheets' parameters, and the
 cross-checks that need the missing file are listed in graph.cross_checks.skipped.
@@ -133,6 +135,34 @@ def value_si(v):
 
 
 # ---------------------------------------------------------------------------------------- bundle
+def job_members(bundle, board=None):
+    """(members, job board name, number of job boards) from <bundle>/job.json's "boards" entry, or
+    (None, None, 0) when there is no job.json with boards. Paths in job.json are relative to the bundle."""
+    jf = bundle / 'job.json'
+    boards = (json.loads(jf.read_text(encoding='utf-8')).get('boards') or {}) if jf.is_file() else {}
+    if not boards:
+        if board:
+            raise SystemExit(f'{bundle.name}: --board {board} given, but there is no job.json with boards; run panel-setup first')
+        return None, None, 0
+    if board is None:
+        if len(boards) > 1:
+            raise SystemExit(f'{bundle.name}: job.json has {len(boards)} boards ({", ".join(boards)}); pick one with --board')
+        board = next(iter(boards))
+    if board not in boards:
+        raise SystemExit(f'{bundle.name}: job.json has no board {board!r} (it has {", ".join(boards)})')
+    B = boards[board]
+    path = lambda r: bundle / r if r else None
+    sch = [Path(f) for f in altium.schdoc_files(B.get('schdoc') or [], lambda r: str(bundle / r))]   # a list, or {"folder", "glob"}
+    missing = [p for p in sch + [path(B.get(k)) for k in ('netlist', 'bom', 'schematic_pdf', 'project')] if p and not p.is_file()]
+    if missing:
+        raise SystemExit(f'{bundle.name}: job.json board {board} lists files that are not there: '
+                         + ', '.join(p.relative_to(bundle).as_posix() for p in missing) + '; run panel-setup again')
+    M = dict(root=bundle, schdoc=sch, netlist=path(B.get('netlist')), bom=path(B.get('bom')),
+             pdf=[path(B['schematic_pdf'])] if B.get('schematic_pdf') else [], prjpcb=path(B.get('project')),
+             extra_netlists=[], extra_boms=[])
+    return M, board, len(boards)
+
+
 def find_members(bundle):
     """The bundle's input files by role. Looks in <bundle>/files/ first, then the bundle folder."""
     root = bundle / 'files' if (bundle / 'files').is_dir() else bundle
@@ -292,9 +322,10 @@ class Findings:
 
 
 # ---------------------------------------------------------------------------------------- build
-def build(bundle, prev=None, created_at=None):
+def build(bundle, prev=None, created_at=None, members=None, board=None):
+    """members: job_members' file roles (default: find_members); board: the board name for a new board."""
     bundle = Path(bundle)
-    M = find_members(bundle)
+    M = members or find_members(bundle)
     if not M['schdoc']:
         raise SystemExit(f'{bundle.name}: no .SchDoc files in {M["root"]}')
     bg = bundle / 'board-graph'
@@ -522,8 +553,8 @@ def build(bundle, prev=None, created_at=None):
             members.append(dict(name=p.name, role=role, size=p.stat().st_size, sha256=sha256_file(p)))
     digest = canon_hash(sorted((m['name'], m['sha256']) for m in members))
     prev_sources = (prev or {}).get('sources') or {}
-    bundle_id = prev_sources.get('bundle_id') or str(uuid.uuid5(NS, bundle.name))
-    board = ((prev or {}).get('graph') or {}).get('board') or bundle.name
+    board = ((prev or {}).get('graph') or {}).get('board') or board or bundle.name
+    bundle_id = prev_sources.get('bundle_id') or str(uuid.uuid5(NS, bundle.name if board == bundle.name else f'{bundle.name}/{board}'))
     build_no = (prev or {}).get('build_no', 0) + 1
     incomplete = any(f['rule'] in ('netlist_schdoc_mismatch', 'netlist_part_not_in_schdoc') or f['rule'].startswith('schdoc_unsupported')
                      for f in cross)
@@ -634,36 +665,29 @@ def compare(old, new):
 
 
 # ---------------------------------------------------------------------------------------- main
-def write_job(bundle):
-    """Write a boards-only job.json for the bundle, so the panel-parts datasheet steps (bom_parts.py,
-    ds_coverage.py, ds_verify.py) run on it unchanged with --job <bundle>. Never replaces a job.json."""
-    bundle = Path(bundle)
-    jf = bundle / 'job.json'
-    if jf.exists():
-        print(f'  {jf} exists, left as it is')
-        return jf
-    M = find_members(bundle)
-    if not M['schdoc']:
-        raise SystemExit(f'{bundle.name}: no .SchDoc files in {M["root"]}')
-    rel = lambda p: p.relative_to(bundle).as_posix() if p else None
-    name = re.sub(r'[^A-Za-z0-9._-]+', '_', bundle.name).strip('_') or 'board'
-    board = dict(schdoc=[rel(p) for p in M['schdoc']], netlist=rel(M['netlist']), bom=rel(M['bom']))
-    job = dict(job=bundle.name, cad='altium', panels={}, boards={name: {k: v for k, v in board.items() if v}},
-               datasheet_index='datasheets.csv', pn_aliases={})
-    jf.write_text(json.dumps(job, indent=1, ensure_ascii=False), encoding='utf-8')
-    print(f'  wrote {jf} (board {name})')
-    return jf
+def pick_prev(existing, job_board, job_boards=1):
+    """The build a new one follows: the latest build of the same board. Matched by name; and when job.json
+    has one board and builds.json holds builds of exactly one board under another name (or there is no
+    job.json), that board is taken to be the same one and keeps its builds.json name."""
+    if not existing:
+        return None
+    names = {(b.get('graph') or {}).get('board') for b in existing}
+    same = [b for b in existing if (b.get('graph') or {}).get('board') == job_board]
+    if not same and (job_board is None or job_boards == 1 and len(names) == 1):
+        same = existing
+    return max(same, key=lambda b: b['build_no']) if same else None
 
 
-def run(bundle, append=False, out=None, quiet=False):
-    bundle = Path(bundle)
+def run(bundle, append=False, out=None, quiet=False, board=None):
+    bundle = Path(bundle).resolve()
     bg = bundle / 'board-graph'
     bp = bg / 'builds.json'
     existing = json.loads(bp.read_text(encoding='utf-8')) if bp.is_file() else []
     if existing and any((b.get('graph') or {}).get('domain') not in (None, 'pcb') for b in existing):
         raise SystemExit(f'{bp} holds panel builds; pcb_graph.py writes PCB bundles only')
-    prev = max(existing, key=lambda b: b['build_no']) if existing else None
-    new = build(bundle, prev)
+    M, job_board, job_boards = job_members(bundle, board)
+    prev = pick_prev(existing, job_board, job_boards)
+    new = build(bundle, prev, members=M, board=job_board)
     bg.mkdir(exist_ok=True)
     s = new['graph']['summary']; e = new['summary']['cross_checks']
     line = (f"{bundle.name}: build {new['build_no']}, {s['components']} parts, {s['nets']} nets, {s['pin_instances']} pins, "
@@ -688,17 +712,19 @@ def run(bundle, append=False, out=None, quiet=False):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
-    append = '--append' in args; quiet = '--quiet' in args; job_only = '--job-json' in args
-    out = None
+    if '--job-json' in args:
+        raise SystemExit('--job-json is gone: run panel-setup on the bundle (intake.py --folder, then --write-job); '
+                         'it writes job.json with the board, and this script reads it')
+    append = '--append' in args; quiet = '--quiet' in args
+    out = board = None
     if '--out' in args:
         i = args.index('--out'); out = args[i + 1]; del args[i:i + 2]
+    if '--board' in args:
+        i = args.index('--board'); board = args[i + 1]; del args[i:i + 2]
     bundles = [a for a in args if not a.startswith('--')]
     if not bundles:
         raise SystemExit(__doc__)
-    if out and len(bundles) > 1:
-        raise SystemExit('--out takes one bundle')
+    if (out or board) and len(bundles) > 1:
+        raise SystemExit('--out and --board take one bundle')
     for b in bundles:
-        if job_only:
-            write_job(b)
-        else:
-            run(b, append=append, out=out, quiet=quiet)
+        run(b, append=append, out=out, quiet=quiet, board=board)
