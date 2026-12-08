@@ -4,7 +4,8 @@
 
   graph    graph_build -> altium (boards) -> enrich -> validate (field wiring) -> markups (stage: /panel-graph)
   checks   checks -> dschecks -> review -> deep (+ compare) -> collect   (stage: /panel-checks; panels only)
-  outputs  export CSVs -> viewer HTML -> build/test pack xlsx           (stage: /panel-report; panels only)
+  outputs  export CSVs -> viewer HTML -> build/test pack xlsx -> board-graph/builds.json + board graph viewer
+                                                                       (stage: /panel-report; panels only)
   all      everything, in order (default)
 
 Needs Python 3.9+, pymupdf and openpyxl. Every script reads job.json and parts.json from the job
@@ -27,7 +28,7 @@ stage = args[0] if args else 'all'
 STAGES = {
     'graph': ['graph_build.py', 'altium.py', 'enrich.py', 'validate.py', 'markups.py'],
     'checks': ['checks.py', 'dschecks.py', 'review.py', 'deep.py', 'collect.py'],
-    'outputs': ['export.py', 'viewer.py', 'build_pack.py'],
+    'outputs': ['export.py', 'viewer.py', 'build_pack.py', 'board_graph.py'],
 }
 order = STAGES[stage] if stage in STAGES else STAGES['graph'] + STAGES['checks'] + STAGES['outputs']
 for s in order:

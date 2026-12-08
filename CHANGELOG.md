@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 — 2026-12-08
+Every panel review writes its board graph and refreshes the board graph viewer.
+- board_graph.py (new, last step of `run_all.py outputs`): writes `<job>/board-graph/builds.json` from the panel review outputs with `boardgraph/panel_to_board_graph.py` on every run, then rebuilds `board_graph_viewer.html`. When the job's parent folder holds other bundles (folders with `board-graph/builds.json`), the viewer goes in the parent folder with every bundle found there; otherwise in the job folder with this job only. A job whose `builds.json` holds a non-panel build is not written (one line, the stage carries on). Other bundles are only read. Written in place, no temp files. Standard library only.
+- boardgraph/board_viewer.py: a bundle whose `builds.json` will not load is skipped and named (`skip bundle …`) instead of stopping the viewer build.
+- panel-report step 1 lists the two new outputs; after a cloud run, run `board-viewer` on the parent folder. The hand-over says where the refreshed viewer is. board-viewer, panel-review and README note that the report stage now does this.
+- Design-check findings unchanged: no check script was touched.
+
 ## 0.7.1 — 2026-12-08
 No pin on two nets: unlabelled contact terminals, captions and repeated labels.
 - build.py: synthetic names for unlabelled symbol pins are numbered per device and function across the whole drawing (p1, p2, p3 …). They were numbered per detected box, and a contact's two terminals are two boxes, so both ends of every field contact (FAULT, ALARM, level switches, run contacts) were called `p1` and that pin sat on the 24 V common and on the input wire at once.

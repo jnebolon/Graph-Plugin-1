@@ -14,7 +14,12 @@ Load the `panel-review` skill first if it is not already loaded. Layout: `refere
    - `build_test_pack.xlsx`: wire list, continuity by net, I/O checkout, field wiring list, power-up and E-stop procedure per panel, with expected faults noted,
    - `panel_graph_viewer.html`: single-file viewer of devices, wires, nets and findings,
    - `<panel>_devices/wires/nets.csv`, `load_budget.csv`, field-wiring comparison CSVs.
-   Commit them to the job folder if the scripts ran in the cloud.
+
+   The same stage then writes the job in the shared board-graph format, so it never needs a separate step:
+   - `<job>/board-graph/builds.json`, rewritten from the outputs above on every run. It is not written when it already holds a non-panel (PCB) build; the stage says so and carries on.
+   - `board_graph_viewer.html`, rebuilt: in the job's parent folder when that folder holds other bundles (folders with `board-graph/builds.json`, such as a folder of PCB bundles), with every bundle found there; otherwise in the job folder with this job only. Other bundles are only read.
+
+   Commit the outputs and `board-graph/builds.json` to the job folder if the scripts ran in the cloud. A cloud run cannot see the parent folder, so then also run the `board-viewer` skill on the parent folder to refresh the shared viewer.
 
 2. **Create the Claude Doc** following `references/report-layout.md`: title "<Job> – Pre-Build Design Review", skeleton first, then tabs filled from `all_findings.json` and findings_manual.json. Write for the build engineer: each must-fix item says what is wrong, where (panel, sheet/zone, tags), why (rule or datasheet with doc number and page), and what to do. Use a Status dropdown on each item.
 
@@ -24,7 +29,7 @@ Load the `panel-review` skill first if it is not already loaded. Layout: `refere
 
 4. **Save a pointer.** Add the doc link and a one-paragraph summary to `_panel-review/README.md` in the job folder, with the date, drawing revisions reviewed and the counts by severity.
 
-5. **Hand over** in two or three lines: the doc link, where the files are, how many must-fix items, and the questions for the designer. Offer the board graph viewer in one line ("say *open the board graph viewer* to see this job next to the other boards"); run the `board-viewer` skill if the user says yes.
+5. **Hand over** in two or three lines: the doc link, where the files are, how many must-fix items, and the questions for the designer. Say in one line where the refreshed board graph viewer is (parent folder or job folder), and offer to publish it as a private artifact with the `board-viewer` skill.
 
 ## Re-runs
 
