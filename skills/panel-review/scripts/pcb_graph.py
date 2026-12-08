@@ -10,23 +10,23 @@ What it does, per bundle:
   1. Reads the .SchDoc sheets (altium.read_board) for parts, parameters, pin names and ERC pin types,
      and joins them into nets the way Altium does.
   2. Reads the netlist. The netlist is the connectivity of record: nets, names and members come from it.
-     Every net whose pin set differs between the SchDoc and the netlist is a finding (error).
+     Every net whose pin set differs between the SchDoc and the netlist is recorded (error).
   3. Reads the BOM and matches it to the parts by designator. Parts not in the BOM, BOM designators
      not drawn, part numbers that differ between the BOM and the SchDoc, and quantities that do not
-     match the designator count are findings.
-  4. Classifies nets (ground, power with nominal voltage, bus), applies engineer-confirmed PCB-coil
-     annotations (board-graph/net_annotations.csv), and runs the schematic-domain checks.
-  5. Writes one build in the board-graph/0 shape the board viewer and shared_analyses.py read.
+     match the designator count are recorded.
+  4. Classifies nets (ground, power with nominal voltage, bus) and applies engineer-confirmed PCB-coil
+     annotations (board-graph/net_annotations.csv).
+  5. Writes one build in the board-graph/0 shape the board viewer and shared_analyses.py read. The
+     SchDoc/netlist/BOM disagreements go in graph.cross_checks; erc.findings is left empty, because
+     design findings are a separate step.
 
 Where it writes:
   - No board-graph/builds.json yet: writes it, with this build as build 1.
   - builds.json exists: never touched unless --append is given. The new build (numbered after the last
     one) is written to board-graph/plugin_build.json, and board-graph/plugin_build_compare.md compares
-    it with the latest existing build: parts, nets, net membership, pin types, net classes, findings,
-    and which of the bundle's waivers still match a finding.
+    it with the latest existing build: parts, nets, net membership, pin types and net classes.
   - --append: adds the new build to the end of builds.json. Earlier builds are kept as they are.
-Waivers, sign-offs, proposals, net annotations and attestations are only read, never written.
-Waivers carry over by evidence hash or by subject key (the viewer and shared_analyses.py match both).
+Waivers, sign-offs, proposals, net annotations and attestations are only read (annotations), never written.
 
 Needs Python 3.9+ and openpyxl (for .xlsx BOMs).
 """
@@ -48,9 +48,7 @@ ELECTRICAL = {'0': 'Input', '1': 'IO', '2': 'Output', '3': 'OpenCollector', '4':
 ELEMENT = {'test_point': 'testpoint'}          # altium.category -> board-graph element_type spelling
 PASSIVE = {'resistor', 'capacitor', 'inductor', 'ferrite'}
 MECHANICAL = {'testpoint', 'fiducial', 'mounting_hole', 'board', 'connector'}
-SERIES_2PIN = {'resistor', 'inductor', 'ferrite'}
 BUS_TOKENS = {'SDA', 'SCL', 'MOSI', 'MISO', 'SCK', 'SCLK', 'SDI', 'SDO', 'COPI', 'CIPO', 'CANH', 'CANL'}
-OPEN_DRAIN_NAMES = re.compile(r'^(SDA|SCL|PG\d*|PGOOD\d*|POWER_?GOOD|nPG|SMBALERT|ALERT)$', re.I)
 RAIL_NAME = re.compile(r'^[+-]?(VCC|VDD|VEE|VBAT|VBUS|VIN|VREF|AVCC|AVDD|DVCC|DVDD|VDDA|VDDIO|VCCIO|VCCA|VSYS|VPP|VLED)'
                        r'(?![A-Z])', re.I)
 GROUND = re.compile(r'^(.*[_-])?(GND|AGND|DGND|PGND|SGND|GNDA|GNDD|VSS|VSSA|0V|EARTH|CHASSIS|SHIELD)([_-].*)?$', re.I)
@@ -265,119 +263,6 @@ class Findings:
             self.inputs[f['evidence_hash']] = inputs
 
 
-def run_checks(F, ctx):
-    comps, pins_by_ref, net_pins, net_info, sch_pins = ctx['comps'], ctx['pins_by_ref'], ctx['net_pins'], ctx['nets'], ctx['sch_pins']
-    dnp = {r for r, c in comps.items() if c['dnp']}
-    etype = {r: c['element_type'] for r, c in comps.items()}
-
-    # single-pin and single-live-pin nets
-    for n, ps in net_pins.items():
-        refs = {p.split('.', 1)[0] for p in ps}
-        if len(ps) == 1:
-            F.add('single_pin_net', 'warning', f"Net '{n}' has one pin ({ps[0]}) - dangling.", f'net={n}',
-                  dict(nets=[n], pins=ps), net=n)
-        else:
-            live = sorted(refs - dnp)
-            if len(live) == 1 and len(refs) > 1:
-                F.add('single_live_pin_net', 'info', f"Net '{n}' has one populated pin ({live[0]}); the rest are DNI.",
-                      f'net={n}', dict(nets=[n], pins=ps), net=n)
-
-    # parts with every pin on one net, PCB coils
-    for r, ps in pins_by_ref.items():
-        if r in dnp or len(ps) < 2:
-            continue
-        nets = {net for _, net in ps}
-        if len(nets) != 1:
-            continue
-        n = next(iter(nets)); coil = net_info[n].get('pcb_inductor')
-        pl = sorted(f'{r}.{p}' for p, _ in ps)
-        if coil:
-            F.add('component_across_pcb_inductor', 'info',
-                  f"{r} ({etype[r]}) is across PCB coil {coil['label']} (net '{n}', ends {'/'.join(coil['ends'])}; "
-                  f"engineer-confirmed annotation) - the netlist joins the coil's ends, so this is not a short.",
-                  f'ref={r}', dict(nets=[n], pins=pl, net_annotations=[coil['source']]), ref=r)
-        elif etype[r] != 'testpoint':
-            F.add('component_pins_single_net', 'warning', f"{r} ({etype[r]}): every pin ({', '.join(pl)}) is on net '{n}' - shorted.",
-                  f'ref={r}', dict(nets=[n], pins=pl), ref=r)
-
-    # unconnected symbol pins
-    for r, c in comps.items():
-        if r in dnp or not pins_by_ref.get(r):
-            continue
-        used = {p for p, _ in pins_by_ref[r]}
-        un = sorted((p for (rr, p) in sch_pins if rr == r and p not in used), key=natural)
-        c['unconnected_pins'] = un
-        if un and c['element_type'] not in MECHANICAL | PASSIVE:
-            desc = ', '.join(f"{p} {sch_pins[(r, p)]['name']}".strip() for p in un)
-            F.add('unconnected_symbol_pins', 'info', f'{r}: {len(un)} symbol pin(s) left unconnected: {desc}',
-                  f'ref={r}', dict(pins=[f'{r}.{p}' for p in un]), ref=r)
-
-    # pin types that differ between instances of one symbol
-    by_lib = collections.defaultdict(lambda: collections.defaultdict(lambda: collections.defaultdict(list)))
-    for (r, p), info in sch_pins.items():
-        if comps.get(r) and comps[r]['lib_ref'] and info['electrical_source'] == 'schematic':
-            by_lib[comps[r]['lib_ref']][p][info['electrical']].append(r)
-    for lib, pp in sorted(by_lib.items()):
-        for p, types in sorted(pp.items(), key=lambda kv: natural(kv[0])):
-            if len(types) > 1:
-                desc = '; '.join(f"{t}: {', '.join(sorted(rs, key=natural))}" for t, rs in sorted(types.items()))
-                F.add('inconsistent_pin_type_across_instances', 'warning',
-                      f"Symbol '{lib}' pin {p} is typed differently across instances: {desc}",
-                      f'pin={p};lib_ref={lib}', dict(pins=sorted(f'{r}.{p}' for rs in types.values() for r in rs), library=[lib]),
-                      lib_ref=lib)
-
-    # power pins on nets no rule classifies
-    for n, ps in net_pins.items():
-        if net_info[n]['net_class']:
-            continue
-        pw = [p for p in ps if ctx['pin_attr'].get(p, {}).get('electrical') == 'Power']
-        if pw:
-            labelled = ', '.join(f"{p.split('.')[0]}.{ctx['pin_attr'][p]['pin_name'] or p.split('.', 1)[1]}" for p in pw)
-            F.add('power_pin_on_unclassified_net', 'info',
-                  f"Net '{n}' carries Power pin(s) ({labelled}) but its name matches no rail rule - an unnamed or internally-regulated rail.",
-                  f'net={n}', dict(nets=[n], pins=pw), net=n)
-
-    # open-drain / I2C signals without a pull-up on their traced path
-    rail = {n for n, i in net_info.items() if i['net_class'] == 'power'}
-    for n in sorted(net_pins):
-        ps = net_pins[n]
-        od = [p for p in ps if p.split('.')[0] not in dnp and (
-            ctx['pin_attr'].get(p, {}).get('electrical') in ('OpenCollector', 'OpenEmitter')
-            or OPEN_DRAIN_NAMES.match(ctx['pin_attr'].get(p, {}).get('pin_name') or ''))]
-        if not od and not OPEN_DRAIN_NAMES.match(n):
-            continue
-        if not od and not any(etype.get(p.split('.')[0]) in ('ic',) for p in ps):
-            continue
-        group, pulled, todo = {n}, False, [n]
-        while todo:
-            cur = todo.pop()
-            for p in net_pins[cur]:
-                r = p.split('.')[0]
-                if r in dnp or etype.get(r) not in SERIES_2PIN or len(pins_by_ref.get(r, ())) != 2:
-                    continue
-                far = [net for _, net in pins_by_ref[r] if net != cur]
-                if not far:
-                    continue
-                if far[0] in rail:
-                    pulled = pulled or etype[r] == 'resistor'
-                elif far[0] not in group and net_info[far[0]]['net_class'] != 'ground':
-                    group.add(far[0]); todo.append(far[0])
-        if pulled:
-            continue
-        gp = sorted(p for g in group for p in net_pins[g])
-        names = ' / '.join(sorted(group))
-        users = ', '.join(f"{p.split('.')[0]}.{ctx['pin_attr'][p]['pin_name'] or p.split('.', 1)[1]}" for p in (od or ps)[:6])
-        conns = sorted(p for p in gp if etype.get(p.split('.')[0]) == 'connector')
-        if conns:
-            F.add('open_drain_pullup_offboard', 'info',
-                  f"Open-drain/I2C signal {names} ({users}) has no pull-up on this board; it leaves through {', '.join(conns)} - confirm the pull-up is on the mating board.",
-                  f'net={n}', dict(nets=sorted(group), pins=gp), net=n)
-        else:
-            F.add('open_drain_no_pullup', 'warning',
-                  f"Open-drain/I2C signal {names} ({users}) has no pull-up to a rail anywhere on its traced path.",
-                  f'net={n}', dict(nets=sorted(group), pins=gp), net=n)
-
-
 # ---------------------------------------------------------------------------------------- build
 def build(bundle, prev=None, created_at=None):
     bundle = Path(bundle)
@@ -536,10 +421,11 @@ def build(bundle, prev=None, created_at=None):
                   f"PCB-coil annotation {a['label']} ({a['id'][:8]}) was confirmed on net '{a['net']}' with {', '.join(a['members'])}; no net has those members now.",
                   f"detail={a['id'][:12]}", dict(annotation=a['id'], members=a['members']))
 
-    ctx = dict(comps=comps, pins_by_ref=pins_by_ref, net_pins=net_pins, nets=nets, sch_pins=sch_pins, pin_attr=pin_attr)
-    run_checks(F, ctx)
-    findings = sorted(F.items, key=lambda f: (SEV_ORDER.index(f['severity']) if f['severity'] in SEV_ORDER else 9, f['rule'], f['subject_key']))
-    by_sev = collections.Counter(f['severity'] for f in findings)
+    for r, c in comps.items():                      # symbol pins with no net
+        used = {p for p, _ in pins_by_ref[r]}
+        c['unconnected_pins'] = sorted((p for (rr, p) in sch_pins if rr == r and p not in used), key=natural)
+    cross = sorted(F.items, key=lambda f: (SEV_ORDER.index(f['severity']) if f['severity'] in SEV_ORDER else 9, f['rule'], f['subject_key']))
+    by_sev = collections.Counter(f['severity'] for f in cross)
 
     # schematic parts with no net
     unconnected_sch = [dict(ref=r, comment=x['params'].get('Comment'), element_type=ELEMENT.get(altium.category(r), altium.category(r)))
@@ -605,12 +491,14 @@ def build(bundle, prev=None, created_at=None):
     board = ((prev or {}).get('graph') or {}).get('board') or bundle.name
     build_no = (prev or {}).get('build_no', 0) + 1
     incomplete = any(f['rule'] in ('netlist_schdoc_mismatch', 'netlist_part_not_in_schdoc') or f['rule'].startswith('schdoc_unsupported')
-                     for f in findings)
+                     for f in cross)
     created_at = created_at or datetime.now(timezone.utc).isoformat()
     graph = dict(
         board=board, build=build_no, mode='hookup', schema_version=SCHEMA, completeness='incomplete' if incomplete else 'complete',
         components=comp_list, pins=pins, nets=list(nets.values()),
-        erc=dict(count=len(findings), findings=findings, by_severity={s: by_sev.get(s, 0) for s in SEV_ORDER}, finding_inputs=F.inputs),
+        erc=dict(count=0, findings=[], by_severity={s: 0 for s in SEV_ORDER}, finding_inputs={},
+                 note='Design findings are not computed when the graph is built; they are a separate step.'),
+        cross_checks=dict(count=len(cross), items=cross, by_severity={s: by_sev.get(s, 0) for s in SEV_ORDER}, inputs=F.inputs),
         summary=summary, insights=insights, spice=None, spice_validation=None,
         datasheet_coverage=dict(scope='hookup', required=0, found_required=0, found={}, missing={}, skipped=[], complete=None,
                                 note='Not computed by pcb_graph.py: datasheet checks run in the review stages.'),
@@ -620,8 +508,7 @@ def build(bundle, prev=None, created_at=None):
             scope='Schematic-domain only: no SI, PDN impedance/IR-drop, DRC/DFM, thermal or EMI.',
             schema='board-graph/0 - DB-free, per-board, schematic-domain; written by the panel-review plugin (pcb_graph.py).',
             sources='Nets and members from the exported netlist; pin names, ERC pin types, parameters and footprints from the .SchDoc sheets; part numbers from the BOM by designator.',
-            tracing='Open-drain pull-up search passes through 2-pin R/L/ferrite parts whose far side is not a rail or ground; DNI parts are never traversed.',
-            not_computed='Datasheet checks (pin_name_differs_from_datasheet, supply_near_abs_max, setting_resistor_missing, control_pin_only_external), part-library models, SPICE.',
+            not_computed='Design findings (erc.findings), datasheet checks, part-library models, SPICE.',
             read_these_attributes_not_heuristics={
                 'pin.polarity': 'anode|cathode|unknown (diodes/LEDs only), from the pin name. null on other parts.',
                 'absent values': "null, never ''.",
@@ -636,7 +523,7 @@ def build(bundle, prev=None, created_at=None):
     out = dict(
         build_id=str(uuid.uuid5(NS, f'{bundle_id}/{digest}/{build_no}')), build_no=build_no, schema_version=SCHEMA, mode='hookup',
         incomplete=incomplete, graph=graph, compact=None,
-        summary=dict(erc={s: by_sev.get(s, 0) for s in SEV_ORDER}, nets=summary['nets'], components=summary['components'],
+        summary=dict(erc={s: 0 for s in SEV_ORDER}, cross_checks={s: by_sev.get(s, 0) for s in SEV_ORDER}, nets=summary['nets'], components=summary['components'],
                      pin_instances=summary['pin_instances'], completeness=graph['completeness'],
                      net_class_counts=summary['net_class_counts'], bom_lines_matched=summary['bom_lines_matched']),
         sources=dict(board=board, bundle_id=bundle_id, members=members, variant=None,
@@ -645,28 +532,8 @@ def build(bundle, prev=None, created_at=None):
     return out
 
 
-# ---------------------------------------------------------------------------------------- waivers + compare
-def waivers(bg):
-    return [w for w in read_csv(bg / 'waivers.csv') if not w.get('revoked_at')]
-
-
-def subject_key(f):
-    if f.get('subject_key'):
-        return f['subject_key']
-    for k in ('ref', 'net', 'lib_ref', 'mpn'):
-        if f.get(k):
-            return f"{f['rule']}:{k}={f[k]}"
-    return None
-
-
-def waiver_match(findings, ws):
-    """{waiver_id: 'evidence_hash'|'subject_key'|None} the way the viewer matches them."""
-    hs = {f.get('evidence_hash') for f in findings}
-    ks = {subject_key(f) for f in findings}
-    return {w['waiver_id']: 'evidence_hash' if w['evidence_hash'] in hs else 'subject_key' if w['subject_key'] in ks else None for w in ws}
-
-
-def compare(old, new, ws, signoffs):
+# ---------------------------------------------------------------------------------------- compare
+def compare(old, new):
     og, ng = old['graph'], new['graph']
     L = [f"# Plugin build vs build {old['build_no']} - {ng['board']}", '',
          f"New build {new['build_no']} (pcb_graph.py) compared with existing build {old['build_no']} ({old.get('created_at', '')[:10]}).", '']
@@ -721,31 +588,11 @@ def compare(old, new, ws, signoffs):
     coil = lambda g: sorted(n['label'] for n in g['nets'] if n.get('pcb_inductor'))
     L += ['## Net classes', '', f"- {len(ncd)} nets classified differently" + (': ' + '; '.join(ncd[:15]) if ncd else ''),
           f"- PCB-coil nets: old {coil(og)}, new {coil(ng)}", '']
-    orules = collections.Counter((f['rule'], f['severity']) for f in og['erc']['findings'])
-    nrules = collections.Counter((f['rule'], f['severity']) for f in ng['erc']['findings'])
-    L += ['## Findings', '', '| rule | severity | old | new |', '|---|---|---|---|']
-    for k in sorted(set(orules) | set(nrules)):
-        L.append(f'| {k[0]} | {k[1]} | {orules.get(k, 0)} | {nrules.get(k, 0)} |')
-    okeys = {subject_key(f) for f in og['erc']['findings']}
-    nkeys = {subject_key(f) for f in ng['erc']['findings']}
-    L += ['', f"- Subjects only in old: {sorted(k for k in okeys - nkeys if k)[:25] or 'none'}",
-          f"- Subjects only in new: {sorted(k for k in nkeys - okeys if k)[:25] or 'none'}", '']
-    wo, wn = waiver_match(og['erc']['findings'], ws), waiver_match(ng['erc']['findings'], ws)
-    L += ['## Waivers', '', f"{len(ws)} active waivers in waivers.csv (read only, not changed).",
-          f"- Matching a finding in build {old['build_no']}: {sum(1 for v in wo.values() if v)}",
-          f"- Matching a finding in the new build: {sum(1 for v in wn.values() if v)} "
-          f"({sum(1 for v in wn.values() if v == 'evidence_hash')} by evidence hash, {sum(1 for v in wn.values() if v == 'subject_key')} by subject key)"]
-    lost = [w for w in ws if wo[w['waiver_id']] and not wn[w['waiver_id']]]
-    if lost:
-        L.append('- Waivers that matched the old build but not the new one:')
-        L += [f"  - {w['subject_key']} ({w['waiver_id'][:8]})" for w in lost]
-    stale = [w for w in ws if not wo[w['waiver_id']] and not wn[w['waiver_id']]]
-    if stale:
-        L.append(f"- Waivers matching neither build (already stale): {', '.join(w['subject_key'] for w in stale[:15])}")
-    nw = [f for f in ng['erc']['findings'] if f['severity'] in ('error', 'warning')
-          and f['evidence_hash'] not in {w['evidence_hash'] for w in ws} and f['subject_key'] not in {w['subject_key'] for w in ws}]
-    L += [f"- Error/warning findings in the new build with no waiver: {len(nw)}"] + [f"  - {f['severity']} {f['subject_key']}: {f['detail'][:140]}" for f in nw[:20]]
-    L += ['', '## Sign-offs', '', f"{len(signoffs)} sign-off rows in signoffs.csv. Sign-offs are per build and are not carried to a new build." if signoffs else 'signoffs.csv has no sign-offs.', '']
+    oc_ = og.get('cross_checks') or {}
+    L += ['## Cross-checks (SchDoc vs netlist vs BOM)', '',
+          f"- New build: {len(ng['cross_checks']['items'])} items {ng['cross_checks']['by_severity']}"]
+    L += [f"  - {f['severity']} {f['subject_key']}: {f['detail'][:140]}" for f in ng['cross_checks']['items'][:30]]
+    L += ['', 'Design findings and waivers are not part of the graph build and are not compared here.', '']
     return '\n'.join(L)
 
 
@@ -760,9 +607,9 @@ def run(bundle, append=False, out=None, quiet=False):
     prev = max(existing, key=lambda b: b['build_no']) if existing else None
     new = build(bundle, prev)
     bg.mkdir(exist_ok=True)
-    s = new['graph']['summary']; e = new['summary']['erc']
+    s = new['graph']['summary']; e = new['summary']['cross_checks']
     line = (f"{bundle.name}: build {new['build_no']}, {s['components']} parts, {s['nets']} nets, {s['pin_instances']} pins, "
-            f"findings {e['error']} error / {e['warning']} warning / {e['info']} info, {new['graph']['completeness']}")
+            f"cross-checks {e['error']} error / {e['warning']} warning / {e['info']} info, {new['graph']['completeness']}")
     if out:
         target = Path(out); target.write_text(json.dumps([new], indent=1, ensure_ascii=False), encoding='utf-8')
     elif not existing:
@@ -774,7 +621,7 @@ def run(bundle, append=False, out=None, quiet=False):
     rep = None
     if prev:
         rep = bg / 'plugin_build_compare.md'
-        rep.write_text(compare(prev, new, waivers(bg), read_csv(bg / 'signoffs.csv')), encoding='utf-8')
+        rep.write_text(compare(prev, new), encoding='utf-8')
     if not quiet:
         print(line)
         print(f'  wrote {target}' + (f' and {rep}' if rep else ''))
