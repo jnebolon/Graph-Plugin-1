@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1 — 2026-12-08
+A part is covered when PDF Swallow has a document filed under its exact part number, even if check_bom matched something else.
+- ds_coverage.py: when check_bom finds a part only by content or file name (a family or a sibling document), the saved list_documents replies for that part are read too. A document whose own primary part number equals the BOM part number (often hand-assigned, which check_bom does not see) makes the part `covered`, listed first with `match_method` `list_documents`. Before, such parts stayed `check`.
+- Effect on two reference PCB bundles: 2 parts move from check to covered (an RGB LED and an ADC whose documents carry the exact code as a hand-assigned primary); the other check rows are family or variant documents and stay check.
+
 ## 0.9.0 — 2026-12-08
 The plugin builds PCB board graphs (graph only; design findings are a later, separate step).
 - pcb_graph.py (new) and the pcb-graph skill: builds `board-graph/builds.json` (board-graph/0, the shape the board viewer and shared_analyses.py already read) for a PCB bundle from its Altium `.SchDoc` sheets, its `.NET` netlist and its BOM; the schematic PDF is recorded in provenance. Nets and members come from the netlist; pin names, ERC pin types, parameters and footprints from the SchDoc; part numbers, manufacturer and BOM line from the BOM by designator. Nets are classed ground/power (with nominal voltage)/bus from their names, and engineer-confirmed PCB coils from `net_annotations.csv` are applied.

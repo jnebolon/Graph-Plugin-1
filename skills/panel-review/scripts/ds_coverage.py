@@ -167,11 +167,21 @@ def classify(pn, cb, ld):
     """library, docs, files, method, primaries"""
     if norm(pn) not in cb: return 'unchecked', [], [], '', []
     _, found, docs, method = cb[norm(pn)]
+    hits = ld.get(norm(pn), [])
     if found:
         prim = [d.get('part_number') or '' for d in docs]
+        nums = [d.get('doc_number') or d.get('doc_id') or '' for d in docs]
+        files = [d.get('filename') or '' for d in docs]
+        if norm(pn) and not any(norm(p) == norm(pn) for p in prim):
+            # check_bom matched by content or file name, but list_documents may show a document whose own
+            # primary part number is the BOM part number (often hand-assigned, which check_bom does not see):
+            # that document makes the part covered.
+            exact = [h for h in hits if norm(h[2]) == norm(pn)]
+            if exact:
+                return ('covered', [h[0] for h in exact] + nums, [h[1] for h in exact] + files,
+                        'list_documents', [h[2] for h in exact] + prim)
         lib = 'covered' if norm(pn) and any(norm(p) == norm(pn) for p in prim) else 'check'
-        return lib, [d.get('doc_number') or d.get('doc_id') or '' for d in docs], [d.get('filename') or '' for d in docs], method, prim
-    hits = ld.get(norm(pn), [])
+        return lib, nums, files, method, prim
     if hits:
         prim = [h[2] for h in hits]
         lib = 'covered' if norm(pn) and any(norm(p) == norm(pn) for p in prim) else 'check'
