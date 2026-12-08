@@ -643,7 +643,74 @@ def propose(folder, files):
         if f.get('_taken'): r = 'BOM not attached: ' + f['_taken']
         elif f.get('_bom_scores'): r += ': designator overlap with boards ' + ', '.join(f'{s:.2f}' for s, _ in f['_bom_scores'][:3])
         unplaced.append(dict(path=f['path'], reason=r))
+    _supporting(out, files, unplaced, folder)
     return out, unplaced
+
+
+GENERIC_WORDS = {'panel', 'panels', 'asbuilt', 'as', 'built', 'rev', 'schematic', 'schematics', 'bom', 'drawing', 'dwg'}
+NOT_SUPPORTING = {'job.json', 'members.csv'}
+
+
+def _depth(a, b):
+    """Leading folder components two relative folders share ('' is the job folder)."""
+    pa, pb = [x for x in a.split('/') if x], [x for x in b.split('/') if x]
+    n = 0
+    while n < min(len(pa), len(pb)) and pa[n] == pb[n]: n += 1
+    return n
+
+
+def _bundle_manifest(path):
+    """A PCB bundle's members list (members.csv, perhaps renamed): header filename,role,..."""
+    if not path.lower().endswith('.csv'): return False
+    try:
+        with open(path, encoding='utf-8-sig', errors='replace') as fh:
+            head = fh.readline().strip().lower().replace(' ', '')
+    except OSError:
+        return False
+    return head.startswith('filename,role')
+
+
+def _supporting(groups, files, unplaced, folder):
+    """Each panel's "supporting" files: the job's other documents (field wiring, P&ID, equipment BOM, specs,
+    datasheets.csv, ...) that a split copies along with the panel. A file goes to the panels nearest to it in
+    the folder tree; a file nearer to a board's files, or whose name carries a board's number, is left out. A
+    name that holds a word only some panels' names have (north, south) sends it to those panels only; otherwise
+    it goes to every nearest panel (a shared document). A file in a folder above both a board's and a panel's
+    files is left out as unclear. Nothing is read; the list is a proposal to confirm."""
+    panels = [g for g in groups if g['kind'] == 'panel']
+    if not panels: return
+    boards = [g for g in groups if g['kind'] == 'board']
+    kinds = {f['path']: f['kind'] for f in files}
+    # an unplaced E3 schematic is probably another panel's drawing: not supporting. An unplaced BOM (an
+    # equipment or instrument list) is.
+    taken = {m['path'] for g in groups for m in g['members']} | \
+            {u['path'] for u in unplaced if u.get('path') and kinds.get(u['path']) != 'BOM'}
+    dirs = {g['name']: {os.path.dirname(m['path']) for m in g['members']} for g in groups}
+    btok = set()
+    for b in boards:
+        n = b['name'].lower()
+        btok |= {n, '-'.join(n.split('-')[:2])}
+    btok = {t for t in btok if len(t) >= 5}
+    words = {g['name']: set(re.findall(r'[a-z]{3,}', g['name'].lower())) - GENERIC_WORDS for g in panels}
+    common = set.intersection(*words.values()) if words else set()
+    own = {k: v - common for k, v in words.items()}
+    for g in panels: g['supporting'] = []
+    for f in files:
+        p = f['path']
+        if p in taken or _base(p).lower() in NOT_SUPPORTING or _bundle_manifest(os.path.join(folder, p)): continue
+        if f['kind'].startswith('Altium') or f['kind'] in ALTIUM_UNREAD.values() or f['kind'].startswith('netlist'): continue
+        name = _base(p).lower()
+        if any(t in name for t in btok): continue
+        d = os.path.dirname(p)
+        near = lambda g: max(_depth(d, x) for x in dirs[g['name']])
+        best_b = max((near(b) for b in boards), default=-1)
+        best_p = max(near(g) for g in panels)
+        if best_b > best_p: continue
+        scope = [g for g in panels if near(g) == best_p]
+        inside = lambda g: any(d == x or d.startswith(x + '/') or not x for x in dirs[g['name']])
+        if best_b == best_p and not any(inside(g) for g in scope): continue    # above both boards and panels: unclear
+        hit = [g for g in scope if any(re.search(rf'(?<![a-z]){w}(?![a-z])', name) for w in own[g['name']])]
+        for g in hit or scope: g['supporting'].append(p)
 
 
 # ---------------- survey ---------------------------------------------------------------------------------
@@ -692,6 +759,7 @@ def summary(doc):
         roles = collections.Counter(m['role'] for m in g['members'])
         lines.append(f'{g["kind"]} "{g["name"]}" [{g["status"]}]: ' + ', '.join(f'{n} {r}' for r, n in roles.items()))
         lines += [f'    - {e}' for e in g['evidence']]
+        lines += [f'    + supporting: {x}' for x in g.get('supporting', [])]
     for u in doc['unplaced']:
         lines.append(f'unplaced: {u.get("path") or u.get("missing")}: {u["reason"]}')
     for u in doc['unsupported']:
@@ -766,6 +834,9 @@ def write_job(folder, replace=False):
             if len(role.get('schematic', [])) != 1 or len(role.get('bom', [])) != 1:
                 sys.exit(f'refused: panel {g["name"]} needs exactly one "schematic" and one "bom" member')
             P = dict(schematic=role['schematic'][0], bom=role['bom'][0], revision=g.get('revision', ''))
+            fw = [x for x in g.get('supporting', []) if x.lower().endswith('.pdf')
+                  and re.search(r'field[\s_-]*(device[\s_-]*)?wiring', _base(x), re.I)]
+            if len(fw) == 1: P['field_wiring'] = fw[0]
             job['panels'][g['name']] = P
         added.append(f'{g["kind"]} {g["name"]}')
     warns = _duplicates(job, {g['name'] for g in conf}, folder)
@@ -804,6 +875,21 @@ def _duplicates(job, new_names, folder):
     return out
 
 
+def _split_target(g, path):
+    """Where --split puts a group's file, relative to its new folder: board files under files/; a panel's
+    drawings and supporting files keep their layout below the folder they all share (4UV/files/x.pdf and
+    4UV/where-used/y.csv become files/x.pdf and where-used/y.csv)."""
+    if g.get('kind') == 'board': return 'files/' + _base(path)
+    paths = [m['path'] for m in g.get('members', [])] + list(g.get('supporting', []))
+    dirs = [[x for x in os.path.dirname(p).split('/') if x] for p in paths]
+    root = []
+    for parts in zip(*dirs) if dirs else []:
+        if len(set(parts)) != 1: break
+        root.append(parts[0])
+    pre = '/'.join(root)
+    return path[len(pre) + 1:] if pre else path
+
+
 def split(folder, dest=None):
     """Copy each confirmed group into <dest>/<name>/ and set it up there (intake.json + job.json)."""
     import shutil
@@ -820,23 +906,24 @@ def split(folder, dest=None):
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', g.get('name') or ''): problems.append(f'{g.get("name")!r}: not a usable name')
         elif os.path.exists(os.path.join(dest, g['name'])): problems.append(f'{os.path.join(dest, g["name"])} already exists')
         if g.get('status') == 'conflict': problems.append(f'{g.get("name")}: still marked conflict; split the group in intake.json first')
-        base = [os.path.basename(m['path']).lower() for m in g.get('members', [])]
-        for b in {b for b in base if base.count(b) > 1}: problems.append(f'{g.get("name")}: two members are called {b}')
-        for m in g.get('members', []):
-            if not os.path.isfile(os.path.join(folder, m['path'])): problems.append(f'{g.get("name")}: {m["path"]} not found')
+        base = [_split_target(g, m['path']).lower() for m in g.get('members', [])] + \
+               [_split_target(g, x).lower() for x in g.get('supporting', [])]
+        for b in {b for b in base if base.count(b) > 1}: problems.append(f'{g.get("name")}: two files would be copied to {b}')
+        for x in [m['path'] for m in g.get('members', [])] + list(g.get('supporting', [])):
+            if not os.path.isfile(os.path.join(folder, x)): problems.append(f'{g.get("name")}: {x} not found')
     if problems: sys.exit('refused, nothing copied:\n  ' + '\n  '.join(problems))
     made = []
     for g in conf:
         sub = os.path.join(dest, g['name'])
-        rel = 'files' if g['kind'] == 'board' else ''
-        os.makedirs(os.path.join(sub, rel), exist_ok=True)
-        members = []
-        for m in g['members']:
-            to = os.path.join(rel, os.path.basename(m['path'])) if rel else os.path.basename(m['path'])
-            shutil.copy2(os.path.join(folder, m['path']), os.path.join(sub, to))
-            members.append(dict(m, path=to.replace(os.sep, '/')))
-        moved = {m['path']: n['path'] for m, n in zip(g['members'], members)}
-        one = dict(g, members=members, confirmed=True,
+        os.makedirs(sub, exist_ok=True)
+        moved = {}
+        for x in [m['path'] for m in g['members']] + list(g.get('supporting', [])):
+            to = _split_target(g, x)
+            os.makedirs(os.path.dirname(os.path.join(sub, to)), exist_ok=True)
+            shutil.copy2(os.path.join(folder, x), os.path.join(sub, to))
+            moved[x] = to
+        members = [dict(m, path=moved[m['path']]) for m in g['members']]
+        one = dict(g, members=members, confirmed=True, supporting=[moved[x] for x in g.get('supporting', [])],
                    evidence=list(g.get('evidence', [])) + [f'copied by --split from {os.path.relpath(folder, sub)}'])
         os.makedirs(os.path.join(sub, WORK), exist_ok=True)
         sd = dict(doc, folder=sub, groups=[one], unplaced=[], unsupported=[],

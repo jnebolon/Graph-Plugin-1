@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.1 — 2026-12-08
+## 0.13.1 — 2026-12-08
 Fixes from the first PCB run on a board outside the reference pair (a 7-sheet hierarchical controller board, ACCEL netlist, xlsx BOM).
 - altium.py `read_netlist`: an ACCEL net name ends at the next quote. A backslash is Altium's overbar mark (`F\T\D\I\_\R\E\S\E\T\`), not an escape; it was read as one, so the name ran on into the next node and that node (a test point) was lost.
 - pcb_graph.py: when the netlist disagrees with the sheets under Altium's Automatic net scope and job.json has no `net_scope`, the other scopes are tried and the best match is kept, with a note in the output and in `sources.versions.net_scope_note`. A board's `net_scope` in job.json is now honoured by pcb_graph.py (it was read only by the panel-side reader). On the test board the project uses global names although it has sheet entries: 27 cross-check errors before, 0 after.
@@ -8,7 +8,15 @@ Fixes from the first PCB run on a board outside the reference pair (a 7-sheet hi
 - altium.py `netlist_mismatch`: a netlist pad `<pin>_<n>` (a footprint with two pads for one drawn pin, such as a USB shell) is compared as its drawn pin.
 - Designators `CR` are diodes and `B`/`BT` batteries (they were `other`). A leading `'` (Excel text mark) is dropped from a sheet's Manufacturer Part Number in the parts list.
 - Net classes: `12VDC` is power 12 V; nets with UART/USART/I2C/SPI/USB tokens are buses; `VBATT` is a rail; a rail-named control signal (`VBUS_EN_SINK`, `12V_PG`) is no longer called power.
-- Reference bundles: both build identically to 0.12.0 (parts, nets, pins, net classes, element types, cross-checks).
+- Reference bundles: both build identically to 0.13.0 (parts, nets, pins, net classes, element types, cross-checks).
+
+## 0.13.0 — 2026-12-08
+Splitting a mixed folder copies each panel's supporting documents with it.
+- intake.py survey: each panel group gets a `supporting` list, shown as `+ supporting:` lines: the folder's other documents (field wiring, P&ID, equipment BOM, IO lists, datasheets.csv …) that go with that panel. Files go to the nearest panels in the folder tree; a name with a word only some panels have (north/south) goes to those panels only, anything else to every nearest panel (shared). Files near a board's files, named with a board's number, Altium files, `job.json`, a PCB bundle's members list (`members.csv`, found by its `filename,role` header even when renamed), unplaced E3 schematics, and files above both boards and panels are left out.
+- intake.py `--split`: copies each panel's `supporting` files too. A panel's drawings and supporting files keep their layout below the folder they share (`files/…`, `where-used/…`, `field wiring/…`). The split folder's intake.json keeps the list. Originals are only read; refuses if two files would land on one name.
+- intake.py `--write-job`: a panel's `field_wiring` is filled when exactly one supporting PDF is named field wiring (or field device wiring). `pid` and `equipment_bom` need sheet settings and are still filled in step 5.
+- panel-setup skill: show the supporting list when confirming; no more copying by hand. job-config.md documents the rules.
+- Validated on mixed test folders (flat and in sub-folders) with two PCB bundles and two panels with shared and per-panel documents: each panel got its own field wiring plus the shared P&ID, equipment BOM and IO list; no board file went to a panel.
 
 ## 0.12.0 — 2026-12-08
 panel-setup splits a folder that holds several boards, or boards and panels, mixed together.
