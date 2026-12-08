@@ -32,3 +32,10 @@ What went wrong on the first review (two sister panels, E3.series, about 40 shee
 - **Python 3.12-only syntax broke the checks stage** on a computer with Python 3.10. Compile every script on the oldest supported Python before release.
 - **Overwriting images failed in a connected folder** without delete permission (pymupdf deletes before saving). Images are now written in place.
 - **Check the page you cite.** A carried-over finding cited the right document but the wrong page; re-read the page when re-using a finding on a new job.
+
+## Pins on two nets (0.7.1)
+
+- **A pin on two nets is always an extraction fault in the graph**, never a short: a physical terminal is one node. Either two terminals got one name (unlabelled contact ends, a label repeated on a supply's outputs) or a symbol took the wrong tag. Find which before calling it a design fault.
+- **Unlabelled contacts are drawn as two boxes.** Synthetic pin names must be unique per device, not per box.
+- **Captions without a tag** (`ATS FAULT`) sit above contacts in DI ladders; the nearest tag is often the next rung's. Prefer the closer caption.
+- **The same tag in two systems** (`LS 101 (SYSTEM D)`, or inferred instruments on a sheet marked SYSTEM D) is two devices. Keep them apart by function or flag it.

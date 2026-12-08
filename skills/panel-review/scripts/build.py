@@ -169,12 +169,15 @@ def build(panel, pages, bom, sheet_titles):
                 pin['device'] = t; pin['inferred'] = 'device tag inferred from PLC channel label ' + '/'.join(sorted(labels))
             inferred.append(dict(sheet=k[0], device=t, via=sorted(labels)))
     # ---------------- synthetic pin names for unlabeled symbol pins ------------------------
+    # Numbered per device+function across the whole drawing, so no two physical terminals share a
+    # name: a contact's two terminals are often detected as two separate boxes, and the same device
+    # can be drawn as several contacts; per-box numbering named every one of them 'p1'.
     sgroups = collections.defaultdict(list)
     for g, pin in pin_at.items():
         if pin['kind'] == 'device' and pin.get('device') and not pin.get('pin'):
-            sgroups[(pin['page'], pin['device'], pin.get('func'), tuple(pin.get('box') or ()))].append(pin)
+            sgroups[(pin['device'], pin.get('func'))].append(pin)
     for k, ps in sgroups.items():
-        for i, pin in enumerate(sorted(ps, key=lambda p: (p['xy'][0], p['xy'][1]))):
+        for i, pin in enumerate(sorted(ps, key=lambda p: (p['page'], round(p['xy'][1] / 7.2), p['xy'][0], p['xy'][1]))):
             pin['pin'] = f'p{i+1}'; pin['synthetic'] = True
 
     # ---------------- nets -----------------------------------------------------------
@@ -279,6 +282,8 @@ def build(panel, pages, bom, sheet_titles):
         if pin.get('pin'): D['pins'].add(pin['pin'])
         if pin.get('alt') and pin.get('pin'): D.setdefault('pin_aliases', {}).setdefault(pin['pin'], set()).update(pin['alt'])
         if pin.get('func'): D['functions'].add(pin['func'])
+        if pin.get('captioned') and D['category'] == 'other':
+            D['category'] = 'field_device'     # untagged contact named only by its caption ('ATS FAULT')
         D['sheets'].add(pin['page'])
     for c in cables:
         if c['id']:
