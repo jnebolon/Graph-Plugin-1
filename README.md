@@ -15,7 +15,7 @@ Version 0.6.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-lis
 | Skill | Say | Does |
 |---|---|---|
 | `panel-review` | "review the panel design in this folder" | The method; runs the stages below in order and resumes where a job left off |
-| `panel-setup` | "set up a panel review", "set up this PCB bundle" | Classifies every file, proposes panels and boards (including PCB bundles of Altium `.SchDoc` sheets) for you to confirm, writes job.json, lists parts needing datasheets and the next steps |
+| `panel-setup` | "set up a panel review", "set up this PCB bundle" | Classifies every file, proposes panels and boards (including PCB bundles of Altium `.SchDoc` sheets) for you to confirm, writes job.json (or splits a folder of mixed boards and panels into one bundle folder each), lists parts needing datasheets and the next steps |
 | `panel-parts` | "get the datasheets", "the datasheets are uploaded" | Checks what PDF Swallow really covers, downloads and verifies missing datasheets, hands them over for upload, fixes PDF Swallow part numbers, builds parts.json |
 | `panel-graph` | "build the panel graph" | Extracts the schematics, self-checks, proposes role tags, compares field-wiring documents |
 | `panel-checks` | "run the checks", "find logic faults" | Computed checks plus the manual datasheet-interface review, confirmed on the rendered sheets |

@@ -2,6 +2,7 @@
 
     python intake.py --folder <dir>                 survey: writes <dir>/_panel-review/work/intake.json
     python intake.py --write-job <dir> [--replace]  write job.json from the groups marked "confirmed": true
+    python intake.py --split <dir> [--dest <parent>] copy each confirmed group into its own bundle folder
 
 The survey walks <dir> recursively (skipping _panel-review/), records every file's path, size, kind
 and reader (the script that will read it, or "none yet: <reason>"), and proposes groups:
@@ -24,7 +25,14 @@ reason. The survey never writes job.json and never builds a graph; it writes onl
 --write-job reads intake.json and adds a job.json entry for every confirmed group: "boards" entries
 (see "Boards" in references/job-config.md) and "panels" entries, with paths relative to the job
 folder. It refuses when nothing is confirmed, when a confirmed board's sheets repeat a designator,
-and when an entry of the same name exists, unless --replace is given.
+and when an entry of the same name exists, unless --replace is given. It warns (and still writes) when a
+new entry reads the same schematic or sheets as an entry already in job.json under another name.
+
+--split is for a folder holding more than one board, or boards beside panels. Every board and panel writes
+its results to <folder>/board-graph/, so they would share one builds.json (and panel and PCB builds cannot
+share one); several panels alone are a normal panel job and need no split. --split copies each confirmed group's member files into <dest>/<name>/ (boards under files/), default
+<dir>/_bundles/, and writes that folder's intake.json (the one group, confirmed) and job.json, so each is a
+bundle of its own. The original files are only read. It refuses when a target folder already exists.
 """
 import collections, datetime, json, os, re, sys
 
@@ -35,7 +43,7 @@ if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(errors='replace'); sys.stderr.reconfigure(errors='replace')
 
 WORK = os.path.join('_panel-review', 'work')
-SKIP_DIRS = {'_panel-review', 'board-graph', '_board-viewer'}   # plugin outputs
+SKIP_DIRS = {'_panel-review', 'board-graph', '_board-viewer', '_bundles'}   # plugin outputs and --split copies
 # <job>/specs/ holds datasheets panel-parts downloaded; skipped only when it has panel-parts' manifest.csv
 SCHEMA = 'panel-review-intake/1'
 
@@ -666,6 +674,18 @@ def survey(folder):
     return doc, fn
 
 
+def mixed(groups):
+    """More than one board, or boards beside panels: their results cannot share one board-graph/ folder.
+    Several panels alone are a normal panel job (one review, one builds.json)."""
+    n = collections.Counter(g.get('kind') for g in groups)
+    return n['board'] > 1 or (n['board'] and n['panel'])
+
+
+def _kinds(groups):
+    n = collections.Counter(g.get('kind') for g in groups)
+    return ' and '.join(f'{n[k]} {k}{"s" if n[k] > 1 else ""}' for k in ('board', 'panel') if n[k])
+
+
 def summary(doc):
     lines = [f'{len(doc["files"])} files: ' + ', '.join(f'{n} {k}' for k, n in collections.Counter(f['kind'] for f in doc['files']).most_common())]
     for g in doc['groups']:
@@ -676,6 +696,9 @@ def summary(doc):
         lines.append(f'unplaced: {u.get("path") or u.get("missing")}: {u["reason"]}')
     for u in doc['unsupported']:
         lines.append(f'no reader yet: {u["path"]} ({u["kind"]})')
+    if mixed(doc['groups']):
+        lines.append(f'mixed folder: {_kinds(doc["groups"])} would share one board-graph/ folder; after confirming them, '
+                     'run --split to copy each into its own bundle folder')
     return '\n'.join(lines)
 
 
@@ -745,10 +768,85 @@ def write_job(folder, replace=False):
             P = dict(schematic=role['schematic'][0], bom=role['bom'][0], revision=g.get('revision', ''))
             job['panels'][g['name']] = P
         added.append(f'{g["kind"]} {g["name"]}')
+    warns = _duplicates(job, {g['name'] for g in conf}, folder)
     with open(jf, 'w', encoding='utf-8') as fh:
         json.dump(job, fh, indent=1, ensure_ascii=False)
+    for w in warns: print('warning: ' + w)
     skipped = [str(g.get('name')) for g in doc.get('groups', []) if g.get('confirmed') is not True]
     print(f'wrote {jf}: ' + ', '.join(added) + (f'; not confirmed, left out: {", ".join(skipped)}' if skipped else ''))
+
+
+def _entry_files(e, folder):
+    """The drawings a job.json entry reads: a panel's schematic, a board's sheets (list or folder/glob)."""
+    norm = lambda p: os.path.normcase(os.path.normpath(os.path.join(folder, str(p).replace('\\', '/'))))
+    if not isinstance(e, dict): return set()
+    if e.get('schematic'): return {norm(e['schematic'])}
+    sch = e.get('schdoc') or []
+    if isinstance(sch, dict):
+        import glob
+        return {norm(os.path.relpath(f, folder)) for f in glob.glob(os.path.join(folder, sch.get('folder', '.'), sch.get('glob', '*.SchDoc')))}
+    return {norm(p) for p in ([sch] if isinstance(sch, str) else sch)}
+
+
+def _duplicates(job, new_names, folder):
+    """Warnings for new entries that read the same drawings as another entry already in job.json."""
+    out = []
+    entries = [(k, n, e) for k in ('panels', 'boards') for n, e in (job.get(k) or {}).items()]
+    for k, n, e in entries:
+        if n not in new_names: continue
+        mine = _entry_files(e, folder)
+        for k2, n2, e2 in entries:
+            if n2 == n or n2 in new_names: continue
+            both = mine & _entry_files(e2, folder)
+            if both:
+                out.append(f'{k[:-1]} {n} reads the same drawings as {k2[:-1]} {n2} already in job.json '
+                           f'({len(both)} file{"s" if len(both) > 1 else ""}); keep one of them, or it is reviewed twice')
+    return out
+
+
+def split(folder, dest=None):
+    """Copy each confirmed group into <dest>/<name>/ and set it up there (intake.json + job.json)."""
+    import shutil
+    folder = os.path.abspath(folder)
+    fn = os.path.join(folder, WORK, 'intake.json')
+    if not os.path.exists(fn): sys.exit(f'{fn} not found: run intake.py --folder {folder} first')
+    doc = json.load(open(fn, encoding='utf-8'))
+    conf = [g for g in doc.get('groups', []) if g.get('confirmed') is True]
+    if not conf:
+        sys.exit('refused: no group in intake.json is marked "confirmed": true; confirm the groups with the user first')
+    dest = os.path.abspath(dest or os.path.join(folder, '_bundles'))
+    problems = []
+    for g in conf:
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', g.get('name') or ''): problems.append(f'{g.get("name")!r}: not a usable name')
+        elif os.path.exists(os.path.join(dest, g['name'])): problems.append(f'{os.path.join(dest, g["name"])} already exists')
+        if g.get('status') == 'conflict': problems.append(f'{g.get("name")}: still marked conflict; split the group in intake.json first')
+        base = [os.path.basename(m['path']).lower() for m in g.get('members', [])]
+        for b in {b for b in base if base.count(b) > 1}: problems.append(f'{g.get("name")}: two members are called {b}')
+        for m in g.get('members', []):
+            if not os.path.isfile(os.path.join(folder, m['path'])): problems.append(f'{g.get("name")}: {m["path"]} not found')
+    if problems: sys.exit('refused, nothing copied:\n  ' + '\n  '.join(problems))
+    made = []
+    for g in conf:
+        sub = os.path.join(dest, g['name'])
+        rel = 'files' if g['kind'] == 'board' else ''
+        os.makedirs(os.path.join(sub, rel), exist_ok=True)
+        members = []
+        for m in g['members']:
+            to = os.path.join(rel, os.path.basename(m['path'])) if rel else os.path.basename(m['path'])
+            shutil.copy2(os.path.join(folder, m['path']), os.path.join(sub, to))
+            members.append(dict(m, path=to.replace(os.sep, '/')))
+        moved = {m['path']: n['path'] for m, n in zip(g['members'], members)}
+        one = dict(g, members=members, confirmed=True,
+                   evidence=list(g.get('evidence', [])) + [f'copied by --split from {os.path.relpath(folder, sub)}'])
+        os.makedirs(os.path.join(sub, WORK), exist_ok=True)
+        sd = dict(doc, folder=sub, groups=[one], unplaced=[], unsupported=[],
+                  files=[dict(f, path=moved[f['path']]) for f in doc.get('files', []) if f['path'] in moved])
+        sd['split_from'] = folder
+        with open(os.path.join(sub, WORK, 'intake.json'), 'w', encoding='utf-8') as fh:
+            json.dump(sd, fh, indent=1, ensure_ascii=False)
+        write_job(sub)
+        made.append(sub)
+    print(f'split {len(made)} groups into {dest}; the originals in {folder} are unchanged')
 
 
 if __name__ == '__main__':
@@ -758,5 +856,7 @@ if __name__ == '__main__':
         print(summary(d)); print(f'wrote {fn}')
     elif len(a) >= 2 and a[0] == '--write-job':
         write_job(a[1], replace='--replace' in a[2:])
+    elif len(a) >= 2 and a[0] == '--split':
+        split(a[1], a[a.index('--dest') + 1] if '--dest' in a[2:-1] else None)
     else:
         sys.exit(__doc__)
