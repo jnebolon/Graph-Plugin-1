@@ -1,6 +1,6 @@
 ---
 name: pcb-graph
-description: Builds the board graph (board-graph/builds.json) for a PCB bundle from its Altium .SchDoc sheets (netlist and BOM optional, cross-checked when present), and compares the new build with the last one. Also gets missing datasheets into PDF Swallow the way panel-parts does. Graph only; design findings are a separate step. Use when the user says "build the board graph for this PCB", "make a new build", "rebuild the PCB graph", "/pcb-graph", or points at a PCB bundle folder (SchDocs, .NET, BOM, schematic PDF).
+description: Builds the board graph (board-graph/builds.json) for a PCB bundle from its Altium .SchDoc sheets (netlist and BOM optional, cross-checked when present), and compares the new build with the last one. Also gets missing datasheets into PDF Swallow the way panel-parts does. Graph only; design findings are the pcb-checks skill. Use when the user says "build the board graph for this PCB", "make a new build", "rebuild the PCB graph", "/pcb-graph", or points at a PCB bundle folder (SchDocs, .NET, BOM, schematic PDF).
 ---
 
 # PCB board graph
@@ -39,7 +39,7 @@ Without a netlist, nets are named the way Altium names them (power port, net lab
 
 4. **Read the result.** The first line gives parts, nets, pins, cross-check items by severity, and `complete`/`incomplete`. A second line `net scope <x>: the netlist matches the sheets best with it …` means the project sets a net identifier scope other than Altium's Automatic choice (a project option the bundle does not carry): tell the user, and add `"net_scope": "<x>"` to the board in job.json so later builds, and builds without the netlist, use it. Then read the comparison (when there is one) and tell the user in plain language whether connectivity is identical to the last build (it should be unless the drawings changed) and what the cross-checks found.
 
-   The build's `erc.findings` is empty: design findings are a separate step, so do not append a build to a bundle whose latest build has findings and waivers the user still relies on without saying that the viewer will show none for the new build.
+   The build's `erc.findings` is empty: design findings come from the `pcb-checks` skill, which writes them to `board-graph/findings.json` beside the build. Do not append a build to a bundle whose latest build has findings and waivers the user still relies on without saying that the viewer will show none for the new build until pcb-checks has run on it.
 
 5. **Datasheets (same as panel-parts, section A).** The `job.json` panel-setup wrote lets the panel-parts scripts run on the bundle unchanged (`--job-json` is gone; it stops with a pointer to panel-setup). Follow the `panel-parts` skill, section A, with `--job "<bundle>"`: `bom_parts.py` for the part list, `check_bom` and `list_documents` saved to `<bundle>/_panel-review/work/`, `ds_coverage.py --stems` (active parts required; resistors, capacitors, ferrites, test points, fiducials, holes and the bare board optional), confirm `check` rows, download the `required` + `missing` parts into `<bundle>/specs/` with `specs/manifest.csv`, run `ds_verify.py --manifest`, and hand over for upload to PDF Swallow. After the user says the uploads are processed, fix part numbers as in panel-parts section B. Section C (parts.json) is panel-only; skip it.
 
@@ -47,7 +47,7 @@ Without a netlist, nets are named the way Altium names them (power port, net lab
 
 ## Cross-checks (graph.cross_checks)
 
-Recorded when the graph is built, so you know the three sources agree. They are not design findings.
+Recorded when the graph is built, so you know the three sources agree. The `pcb-checks` skill turns them into design findings.
 
 | Rule | Severity | Meaning |
 |---|---|---|

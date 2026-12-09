@@ -2,7 +2,7 @@
 
 A Cowork plugin for checking an industrial control-panel design before it is built. It reads the panel schematic PDFs and BOMs in a job folder on a connected drive, gets every datasheet into PDF Swallow with correct part numbers, builds a wire-by-wire graph of each panel, runs wiring, load, protection, safety and logic checks, and writes a tabbed Claude Doc for the build engineer plus a build/test pack in the job folder.
 
-Version 0.6.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-list PDFs or spreadsheets (`.xlsx`, `.xlsm`, `.csv`). It also builds a connection graph and BOM for PCB assemblies from **Altium** schematic sheets (`.SchDoc`), listed under `boards` in job.json; boards get the graph and the datasheet list only, no checks. AutoCAD Electrical is planned. Setup classifies every file in the folder, proposes the panels and boards it finds with the evidence for each, and writes job.json only for the groups you confirm; files no reader handles yet (Visio, AutoCAD, scans) are listed, not skipped.
+Version 0.6.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-list PDFs or spreadsheets (`.xlsx`, `.xlsm`, `.csv`). It also builds a connection graph and BOM for PCB assemblies from **Altium** schematic sheets (`.SchDoc`), listed under `boards` in job.json; boards get the graph, the datasheet list and the graph-level design checks (pcb-checks). AutoCAD Electrical is planned. Setup classifies every file in the folder, proposes the panels and boards it finds with the evidence for each, and writes job.json only for the groups you confirm; files no reader handles yet (Visio, AutoCAD, scans) are listed, not skipped.
 
 ## What you need
 
@@ -20,7 +20,8 @@ Version 0.6.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-lis
 | `panel-graph` | "build the panel graph" | Extracts the schematics, self-checks, proposes role tags, compares field-wiring documents |
 | `panel-checks` | "run the checks", "find logic faults" | Computed checks plus the manual datasheet-interface review, confirmed on the rendered sheets |
 | `panel-report` | "write up the review" | Tabbed Claude Doc, build/test pack, design-checks CSV, graph viewer; writes `board-graph/builds.json` and refreshes the board graph viewer |
-| `pcb-graph` | "build the board graph for this PCB" | Builds `board-graph/builds.json` for a PCB bundle from its Altium `.SchDoc` sheets (netlist and BOM optional, cross-checked when present), and compares with the last build instead of overwriting it and gets missing datasheets into PDF Swallow the same way as `panel-parts` (graph only, no design findings) |
+| `pcb-graph` | "build the board graph for this PCB" | Builds `board-graph/builds.json` for a PCB bundle from its Altium `.SchDoc` sheets (netlist and BOM optional, cross-checked when present), and compares with the last build instead of overwriting it and gets missing datasheets into PDF Swallow the same way as `panel-parts` (graph only) |
+| `pcb-checks` | "check this PCB", "run the PCB checks" | Design findings for a PCB board graph: schematic/netlist/BOM disagreements, connectivity, open-drain pull-ups, reset/enable pins, differential pairs, capacitor ratings and protection parts, with existing waivers applied; writes `board-graph/findings.json` and `design_checks.csv` (datasheet rules come later) |
 | `board-viewer` | "open the board graph viewer" | One HTML page with every PCB board and panel graph found in a folder (writes a panel job's `board-graph/builds.json` when needed) |
 
 Claude stops and asks at the points that need you: which panels are in scope, uploading datasheets, confirming the role tags (safety relay, PE bars …), reviewing the datasheet facts, and design-intent questions.
@@ -56,7 +57,7 @@ run_all.py --job <folder> [graph|checks|outputs|all]
 bom_parts.py   roles.py   markups.py   render.py <panel> <sheet> [zone]   regress.py <old.csv> <new.csv>
 ```
 
-`pcb_graph.py <bundle> [--board <name>]` builds a PCB bundle's board graph from the board in the job.json panel-setup wrote (see the pcb-graph skill); `boardgraph/board_viewer.py <folder>` builds the board graph viewer; `boardgraph/shared_analyses.py <bundle> ...` runs the analyses shared by PCB and panel graphs.
+`pcb_graph.py <bundle> [--board <name>]` builds a PCB bundle's board graph from the board in the job.json panel-setup wrote (see the pcb-graph skill); `boardgraph/board_viewer.py <folder>` builds the board graph viewer; `boardgraph/shared_analyses.py <bundle> ...` runs the analyses shared by PCB and panel graphs; `pcb_checks.py <bundle or folder> [--rollup <csv>]` writes the PCB design findings (see the pcb-checks skill).
 
 Stage scripts: graph_build, enrich, validate, markups → checks, dschecks, review, deep, collect → export, viewer, build_pack, board_graph. All read `job.json` / `parts.json` from the job folder (`--job` or `PANEL_JOB`).
 

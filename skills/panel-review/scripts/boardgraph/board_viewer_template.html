@@ -191,7 +191,7 @@ function Neighbourhood(m, g, ix){
   m.append(det);
 }
 function Findings(m, g, ix){
-  const f = (g.erc?.findings || []).map(x => ({...x, subject: x.ref || (x.refs||[]).join(', ') || x.net || x.lib_ref || x.mpn || x.wire || '', w: x._waived ? 'waived' : ''}));
+  const f = (g.erc?.findings || []).map(x => ({...x, subject: x.ref || (x.refs||[]).join(', ') || x.net || x.lib_ref || x.mpn || x.wire || (x.bom_line != null ? 'BOM line ' + x.bom_line : ''), w: x._waived ? 'waived' : ''}));
   const bar = document.createElement('div'); bar.className = 'bar'; let sev = 'all', q = '', hideW = false;
   bar.innerHTML = ['all','error','warning','review','info'].map(s => `<button data-s="${s}" class="${s==='all'?'on':''}">${s}</button>`).join('') + ` <label><input type="checkbox" id="hw"> hide waived</label> <input placeholder="Filter text…" id="fq" style="min-width:240px">`;
   const holder = document.createElement('div');
