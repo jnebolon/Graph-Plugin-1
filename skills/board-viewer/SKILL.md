@@ -15,7 +15,7 @@ Scripts: `../panel-review/scripts/boardgraph/` (plain Python 3.9+, standard libr
 |---|---|
 | `board_viewer.py` | Finds bundles, refreshes panel jobs, writes the viewer. The one to run. |
 | `board_viewer_template.html` | The viewer page; `__DATA__` is replaced by the boards. |
-| `make_viewer.py` | Embeds the latest build of each board into the template. |
+| `make_viewer.py` | Embeds the latest build of each board into the template; shows `board-graph/findings.json` (pcb-checks) in place of the build's own findings when it is for the same build. |
 | `panel_to_board_graph.py` | Writes a panel review (`_panel-review/deliver/`) as `<job>/board-graph/builds.json`. |
 | `shared_analyses.py` | Inventory, net membership, where-used, findings + waivers, connectivity checks, as Markdown. |
 
