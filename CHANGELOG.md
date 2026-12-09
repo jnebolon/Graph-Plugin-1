@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.2 — 2026-12-08
+Fixes from bundling a 35-board Altium archive (two-part op-amps, board names typed with spaces).
+- altium.py `read_board`: a pin with no `OWNERPARTID` field belongs to Part Zero, the pins shared by every part of a multi-part component (Altium leaves the field out when it is 0). Those pins were skipped, so the power pins of a dual op-amp drawn as parts A and B were missing from the sheets and every rail they sit on failed the netlist cross-check. On the test board (two LMP2232 dual op-amps): 4 cross-check errors and `incomplete` before, 0 errors and `complete` after.
+- intake.py `--write-job` / `--split`: refusing a group name now says which characters are allowed and suggests a usable name (spaces and brackets become `_`).
+- Regression: 35 PCB bundles (the two reference bundles, the earlier pilots and 31 new boards) build with identical nets and pins to 0.13.1; only the test board's cross-checks change.
+
 ## 0.13.1 — 2026-12-08
 Fixes from the first PCB run on a board outside the reference pair (a 7-sheet hierarchical controller board, ACCEL netlist, xlsx BOM).
 - altium.py `read_netlist`: an ACCEL net name ends at the next quote. A backslash is Altium's overbar mark (`F\T\D\I\_\R\E\S\E\T\`), not an escape; it was read as one, so the name ran on into the next node and that node (a test point) was lost.

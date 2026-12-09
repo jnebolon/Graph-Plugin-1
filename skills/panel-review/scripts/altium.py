@@ -169,7 +169,7 @@ def read_board(files, scope=None):
             own = live.get(int(r.get('OWNERINDEX', -2)))
             if own is None: continue
             c, ref = own
-            if r.get('OWNERPARTID') not in ('-1', '0', c.get('CURRENTPARTID')): continue   # 0: Part Zero, shared by all parts
+            if (r.get('OWNERPARTID') or '0') not in ('-1', '0', c.get('CURRENTPARTID')): continue   # 0 (or absent, Altium's default): Part Zero, shared by all parts
             if (r.get('OWNERPARTDISPLAYMODE') or '0') != (c.get('DISPLAYMODE') or '0'): continue
             cong = int(r.get('PINCONGLOMERATE', 0) or 0)
             if cong & 0x04 or r.get('HIDDENNETNAME'): hidden += 1
