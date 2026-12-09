@@ -31,7 +31,7 @@ Load the `panel-review` skill first if it is not already loaded. Conventions: `r
 
 6. **Boards** (job.json `boards`, Altium `.SchDoc`): `altium.py` writes `<board>_graph.json`, `<board>_bom.json` and `<board>_selfcheck.json`. Read the self-check:
    - `netlist_export_mismatch` and `bom_export_mismatch` should be 0. A non-zero count means the `.NET` or BOM export differs from the schematic, usually because an export is out of date; report it to the user as one finding per board, citing the listed nets or lines in the graph's `checks`.
-   - `incomplete: true` means the sheets use something the reader does not handle yet (buses, harnesses, multichannel sheets, hidden pins), or a sheet entry has no matching port; see `issues`. Tell the user which sheets, and that those nets may be missing connections. If the export cross-check fails on many nets of a flat or single-sheet design, check `source.net_scope` against the project's net identifier scope and set `net_scope` in job.json.
+   - `incomplete: true` means the sheets use something the reader does not handle yet (buses, harnesses, Repeat() sheet symbols, hidden pins), or a sheet entry has no matching port; see `issues`. Tell the user which sheets, and that those nets may be missing connections. If the export cross-check fails on many nets of a flat or single-sheet design, check `source.net_scope` against the project's net identifier scope and set `net_scope` in job.json.
    - `bom_excluded` counts parts left off the BOM (do-not-install, no-BOM component kinds, no part number); the graph's `checks.bom_excluded` lists them with the reason.
    A board graph covers connectivity (nets as `REF:pin`), pin names and the BOM. It has no wires, and no panel checks, viewer or build/test pack run on it.
 

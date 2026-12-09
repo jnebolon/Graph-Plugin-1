@@ -25,9 +25,16 @@ name, else an Altium-style default Net<REF>_<pin>. When several names of the sam
 the alphabetically first is used. Altium's own choice can differ where its project options change the
 priority, so names are informative; connectivity is what the cross-check compares.
 
+Multichannel design: a sheet placed by two or more sheet symbols is read once per symbol (a channel).
+Channels are numbered in the natural order of their sheet symbols' names; each channel's parts get the
+project's channel designator format (.PrjPcb ChannelDesignatorFormatString, default
+$Component$ChannelAlpha: C1 -> C1A, C1B ...), and its labels, ports and sheet entries stay in that channel.
+A sheet placed once keeps its designators.
+
 Not handled, reported as issues "unsupported_feature" with the graph marked incomplete: buses and bus
-entries, signal harnesses, multichannel (repeated) sheet symbols, hidden pins. A sheet entry with no
-matching port (issue "sheet_entry_unlinked") also marks the graph incomplete.
+entries, signal harnesses, Repeat() sheet symbols, a repeated sheet that itself holds sheet symbols,
+hidden pins. A sheet entry with no matching port (issue "sheet_entry_unlinked") also marks the graph
+incomplete.
 """
 import collections, csv, glob, json, os, re, struct, sys
 
@@ -110,19 +117,101 @@ def net_scope(recs):
     return 'hierarchical' if '16' in types else 'flat' if '18' in types else 'global'
 
 
+# ---------------- multichannel ------------------------------------------------------------------------------
+
+DEFAULT_CHANNEL_FORMAT = '$Component$ChannelAlpha'
+
+
+def _alpha(i):
+    """0 -> A, 25 -> Z, 26 -> AA (Altium's ChannelAlpha)."""
+    out = ''
+    i += 1
+    while i:
+        i, r = divmod(i - 1, 26)
+        out = chr(65 + r) + out
+    return out
+
+
+def channel_format(prjpcb):
+    """The project's ChannelDesignatorFormatString, or the default."""
+    try:
+        for line in open(prjpcb, encoding='latin-1'):
+            if line.startswith('ChannelDesignatorFormatString='):
+                return line.split('=', 1)[1].strip() or DEFAULT_CHANNEL_FORMAT
+    except (OSError, TypeError):
+        pass
+    return DEFAULT_CHANNEL_FORMAT
+
+
+def channel_ref(ref, chan, fmt=None):
+    """A part's designator in channel chan (None: a sheet placed once, designator unchanged).
+    chan = (index from 0, sheet symbol name)."""
+    if chan is None:
+        return ref
+    i, room = chan
+    out = (fmt or DEFAULT_CHANNEL_FORMAT)
+    for tok, val in (('$ChannelAlpha', _alpha(i)), ('$ChannelIndex', str(i + 1)), ('$ChannelPrefix', room),
+                     ('$RoomName', room), ('$Component', ref)):
+        out = out.replace(tok, val)
+    return out
+
+
+def _symbols(R):
+    """Sheet symbols of one sheet: [(record index, symbol name, file name)]."""
+    out = []
+    for i, r in enumerate(R):
+        if r.get('RECORD') != '15':
+            continue
+        me = i - 1
+        fname = next((q.get('TEXT') for q in R if q.get('RECORD') == '33' and q.get('OWNERINDEX') == str(me)), None)
+        sname = next((q.get('TEXT') for q in R if q.get('RECORD') == '32' and q.get('OWNERINDEX') == str(me)), '') or ''
+        out.append((me, sname, fname))
+    return out
+
+
+def channels(recs):
+    """Instances to read: [(file, chan)] where chan is None for a sheet placed once, else (index, symbol name);
+    and {(parent file, symbol index): chan} for the sheet symbol that places each channel."""
+    by_base = {os.path.basename(fn).lower(): fn for fn in recs}
+    users = collections.defaultdict(list)                 # child file -> [(symbol name, parent file, symbol index)]
+    for fn, R in recs.items():
+        for me, sname, fname in _symbols(R):
+            if not fname or re.match(r'\s*repeat\s*\(', sname, re.I):
+                continue
+            child = by_base.get(os.path.basename(fname.replace('\\', '/')).lower())
+            if child:
+                users[child].append((sname, fn, me))
+    inst, placed = [], {}
+    for fn in recs:
+        us = users.get(fn, [])
+        if len(us) < 2:
+            inst.append((fn, None))
+            continue
+        for i, (sname, parent, me) in enumerate(sorted(us, key=lambda u: (_natural(u[0].lower()), u[1], u[2]))):
+            inst.append((fn, (i, sname)))
+            placed[(parent, me)] = (i, sname)
+    return inst, placed
+
+
 # ---------------- sheets -> components, pins, nets ------------------------------------------------------
 
-def read_board(files, scope=None):
+def read_board(files, scope=None, chan_fmt=None):
     """Parse every sheet. Returns (components, pins, nets, issues, scope): components by designator, pins
     as (ref, pin) -> name, nets as dicts(pins, names), issues, and the net identifier scope used
-    (scope=None: Altium's Automatic rule, see net_scope)."""
+    (scope=None: Altium's Automatic rule, see net_scope). A sheet placed by several sheet symbols is read
+    once per channel (see the module notes); chan_fmt is the project's channel designator format."""
     uf = _UF(); comps = {}; pin_names = {}; names = collections.defaultdict(set)
-    child_ports = {}; entries = []; issues = []; sheet_children = collections.Counter(); spelled = {}
+    child_ports = {}; entries = []; issues = []; spelled = {}
     recs = {fn: records(fn) for fn in files}
     scope = scope or net_scope(recs)
-    for fn in files:
-        sh = os.path.basename(fn)
+    instances, placed = channels(recs)
+    multi = {fn for fn, ch in instances if ch is not None}
+    for fn, chan in instances:
+        base = os.path.basename(fn)
+        sh = base if chan is None else f'{base}#{_alpha(chan[0])}'     # key of this channel's local objects
         R = recs[fn]
+        if chan is not None and chan[0] == 0 and _symbols(R):
+            issues.append(dict(type='unsupported_feature', feature='repeated sheet holding sheet symbols', sheet=base))
         byidx = {i - 1: r for i, r in enumerate(R)}             # OWNERINDEX counts from the first object
         des = {r.get('OWNERINDEX'): r.get('TEXT') for r in R if r.get('RECORD') == '34'}
         params = collections.defaultdict(dict)
@@ -132,7 +221,7 @@ def read_board(files, scope=None):
         # unsupported features -------------------------------------------------------------------------
         for t, what in UNSUPPORTED.items():
             n = sum(1 for r in R if r.get('RECORD') == t)
-            if n: issues.append(dict(type='unsupported_feature', feature=what, sheet=sh, count=n))
+            if n and (chan is None or chan[0] == 0): issues.append(dict(type='unsupported_feature', feature=what, sheet=base, count=n))
         # components ---------------------------------------------------------------------------------------
         live = {}
         for i, r in byidx.items():
@@ -140,9 +229,10 @@ def read_board(files, scope=None):
             ref = (des.get(str(i)) or '').strip()
             kind = r.get('COMPONENTKINDVERSION2') or r.get('COMPONENTKIND') or '0'
             if not ref: continue
+            ref = channel_ref(ref.lstrip('!'), chan, chan_fmt)
             if kind != '2': live[i] = (r, ref)                      # graphical: a drawing, no pins or nets
-            c = comps.setdefault(ref.lstrip('!'), dict(ref=ref.lstrip('!'), sheets=set(), kind=kind, params={}, rec=r))
-            c['sheets'].add(sh)
+            c = comps.setdefault(ref, dict(ref=ref, sheets=set(), kind=kind, params={}, rec=r))
+            c['sheets'].add(base)
             for k, v in params[str(i)].items(): c['params'].setdefault(k, v)
         # wires --------------------------------------------------------------------------------------------
         segs = []
@@ -182,7 +272,7 @@ def read_board(files, scope=None):
             for a, b in segs:
                 if p == a or p == b: uf.union(key, (sh, 'seg', a, b))
             points.append((p, key))
-        if hidden: issues.append(dict(type='unsupported_feature', feature='hidden pin', sheet=sh, count=hidden))
+        if hidden and (chan is None or chan[0] == 0): issues.append(dict(type='unsupported_feature', feature='hidden pin', sheet=base, count=hidden))
         for i, (p, k) in enumerate(points):
             for q, k2 in points[i + 1:]:
                 if p == q: uf.union(k, k2)
@@ -211,9 +301,11 @@ def read_board(files, scope=None):
                 me = next((i for i, q in byidx.items() if q is r), None)
                 fname = next((q.get('TEXT') for q in R if q.get('RECORD') == '33' and q.get('OWNERINDEX') == str(me)), None)
                 sname = next((q.get('TEXT') for q in R if q.get('RECORD') == '32' and q.get('OWNERINDEX') == str(me)), '') or ''
-                if fname: sheet_children[fname.lower()] += 1; spelled.setdefault(fname.lower(), fname)
+                child_chan = placed.get((fn, me))
+                child_key = os.path.basename((fname or '').replace('\\', '/'))
+                if child_chan is not None: child_key = f'{child_key}#{_alpha(child_chan[0])}'
                 if re.match(r'\s*repeat\s*\(', sname, re.I):
-                    issues.append(dict(type='unsupported_feature', feature='multichannel sheet symbol', sheet=sh, symbol=sname))
+                    issues.append(dict(type='unsupported_feature', feature='multichannel sheet symbol', sheet=base, symbol=sname))
                 x, y, W, H = _num(r, 'LOCATION.X'), _num(r, 'LOCATION.Y'), _num(r, 'XSIZE'), _num(r, 'YSIZE')
                 for e in (q for q in R if q.get('RECORD') == '16' and q.get('OWNERINDEX') == str(me)):
                     # DISTANCEFROMTOP is in units of 10; its FRAC1 part is in millionths of that unit
@@ -224,17 +316,12 @@ def read_board(files, scope=None):
                     uf.find(key); attach(p, key)
                     for q, k in points:
                         if q == p: uf.union(key, k)
-                    entries.append((fname, e.get('NAME'), key)); names[key].add(('entry', e.get('NAME')))
-    for child, cnt in sheet_children.items():
-        if cnt > 1:
-            issues.append(dict(type='unsupported_feature', feature='multichannel sheet symbol', sheet=spelled[child],
-                               note=f'{cnt} sheet symbols use this file'))
+                    entries.append((child_key, e.get('NAME'), key)); names[key].add(('entry', e.get('NAME')))
     if scope == 'global':                   # global names: a net label joins the same-named power port
         for k in [k for k in names if k[0] == 'label']:
             if ('power', k[1]) in names: uf.union(k, ('power', k[1]))
-    for child, nm, key in entries:          # the symbol's file name may carry a path; match on the file name
-        base = os.path.basename((child or '').replace('\\', '/')).lower()
-        k = child_ports.get((base, (nm or '').lower()))
+    for child, nm, key in entries:          # child: the placed sheet's file name, '#<channel>' when repeated
+        k = child_ports.get(((child or '').lower(), (nm or '').lower()))
         if k: uf.union(key, k)
         else: issues.append(dict(type='sheet_entry_unlinked', sheet=child, entry=nm,
                                  note='no same-named port in that sheet, or the sheet is not in "schdoc"; this connection is missing'))

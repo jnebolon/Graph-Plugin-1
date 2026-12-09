@@ -465,7 +465,7 @@ def promote(X, cross):
         if rule == 'bom_omission':
             r = x.get('ref')
             c = X.comps.get(r) or {}
-            if 'no BOM' in (x.get('detail') or '') or 'No BOM' in (x.get('detail') or ''):
+            if re.search(r'part kind: [^)]*no BOM', x.get('detail') or '', re.I):
                 if c.get('element_type') in MECHANICAL | {'other', None}:
                     sev = 'info'
                 else:

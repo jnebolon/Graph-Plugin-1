@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0 — 2026-12-09
+Altium multichannel sheets.
+- altium.py, pcb_graph.py: a sheet placed by two or more sheet symbols is read once per symbol (a channel), in the natural order of the symbols' names, with the project's ChannelDesignatorFormatString (default `$Component$ChannelAlpha`: C1 -> C1A, C1B ...); each channel's labels, ports and sheet entries stay in that channel. Repeat() symbols and a repeated sheet that itself places sheets are still reported as unsupported.
+- intake.py: the designator-clash check and the netlist/BOM matching count multichannel parts per channel, so such a board is proposed as `ok` with its netlist and BOM instead of `conflict`.
+- pcb_checks.py: a fitted part's "no BOM line" detail no longer reads as a No-BOM part kind.
+- Docs no longer list multichannel sheets as unsupported.
+- Validated on three boards that use multichannel sheets: two now build `complete` with 0 netlist errors (one of them was `incomplete` with half its parts); the third (seven channels across two sheets) builds, and its only netlist difference is one capacitor that is in the netlist but on no sheet. The other 34 PCB bundles rebuild with identical parts, nets, pins and cross-checks, and intake proposes the same boards. Findings now cover 37 PCB bundles (288 findings, 78 waived).
+
 ## 0.14.0 — 2026-12-09
 PCB design findings, phase 1: rules computed from the board graph alone (no datasheets yet).
 - pcb_checks.py (new) and the pcb-checks skill: for the latest build of each board in a bundle's `board-graph/builds.json`, writes `board-graph/findings.json` (the build id, ruleset `pcb_checks/1`, and findings in the `erc.findings` shape plus category, basis, source and status) and `board-graph/design_checks.csv`; `--rollup` writes one CSV across a folder of bundles. builds.json, waivers, sign-offs and the other board-graph records are only read.
