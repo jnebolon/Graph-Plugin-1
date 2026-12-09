@@ -59,7 +59,7 @@ Recorded when the graph is built, so you know the three sources agree. The `pcb-
 | `bom_lists_dnp_part` | warning | a part marked DNI/DNP on the schematic is on the BOM |
 | `bom_omission` | info | a fitted part has no BOM line (test points, fiducials, holes and the bare board are exempt) |
 | `net_annotation_stale` | warning | a confirmed PCB-coil annotation no longer matches any net |
-| `schdoc_unsupported_feature`, `schdoc_sheet_entry_unlinked` | warning | buses, harnesses, multichannel or hidden pins: the SchDoc cross-check may be partial |
+| `schdoc_unsupported_feature`, `schdoc_sheet_entry_unlinked` | warning | buses, harnesses, Repeat() sheet symbols or hidden pins: the SchDoc cross-check may be partial |
 | `preflight_ref_unannotated` | info | `?`/`TBD` designators |
 
 ## Rules

@@ -182,21 +182,24 @@ def find_members(bundle):
                 pdf=pdfs, prjpcb=prj[0] if prj else None, extra_netlists=nets[1:], extra_boms=boms[1:])
 
 
-def schdoc_extras(files):
+def schdoc_extras(files, chan_fmt=None):
     """Per component: params, lib_ref, description, footprint, kind, sheet; per (ref, pin): ERC type
-    ('Input' when Altium omitted the key, marked default) and pin name. Same part/display-mode rules
-    as altium.read_board."""
+    ('Input' when Altium omitted the key, marked default) and pin name. Same part/display-mode and
+    multichannel rules as altium.read_board."""
     comps, pins = {}, {}
-    for fn in files:
+    recs = {fn: altium.records(fn) for fn in files}
+    instances, _placed = altium.channels(recs)
+    for fn, chan in instances:
         sh = os.path.splitext(os.path.basename(fn))[0]
-        R = altium.records(fn)
+        R = recs[fn]
+        cref = lambda d: altium.channel_ref(d, chan, chan_fmt) if d else d
         byidx = {i - 1: r for i, r in enumerate(R)}
         des = {r.get('OWNERINDEX'): text(r, 'TEXT') for r in R if r.get('RECORD') == '34'}
         live = {}
         for i, r in byidx.items():
             if r.get('RECORD') != '1':
                 continue
-            ref = (des.get(str(i)) or '').strip().lstrip('!')
+            ref = cref((des.get(str(i)) or '').strip().lstrip('!'))
             if not ref:
                 continue
             kind = r.get('COMPONENTKINDVERSION2') or r.get('COMPONENTKIND') or '0'
@@ -212,7 +215,7 @@ def schdoc_extras(files):
             if r.get('RECORD') == '41' and r.get('OWNERINDEX') is not None:
                 own = byidx.get(int(r['OWNERINDEX']))
                 if own and own.get('RECORD') == '1':
-                    ref = (des.get(r['OWNERINDEX']) or '').strip().lstrip('!')
+                    ref = cref((des.get(r['OWNERINDEX']) or '').strip().lstrip('!'))
                     if ref in comps and r.get('NAME'):
                         comps[ref]['params'].setdefault(r['NAME'], text(r, 'TEXT'))
             elif r.get('RECORD') == '44':
@@ -220,7 +223,7 @@ def schdoc_extras(files):
         for i, r in byidx.items():
             if r.get('RECORD') == '45' and r.get('MODELTYPE') == 'PCBLIB':
                 comp_idx = impl_owner.get(int(r.get('OWNERINDEX', -2)))
-                ref = (des.get(comp_idx) or '').strip().lstrip('!') if comp_idx is not None else ''
+                ref = cref((des.get(comp_idx) or '').strip().lstrip('!')) if comp_idx is not None else ''
                 if ref in comps and (r.get('ISCURRENT') == 'T' or not comps[ref]['footprint']):
                     comps[ref]['footprint'] = r.get('MODELNAME')
         for r in R:
@@ -305,12 +308,12 @@ def schdoc_net_list(groups):
                  pins={f'{r}:{p}' for r, p in g['pins']}) for g in groups]
 
 
-def read_sheets(files, scope=None, nl=None):
+def read_sheets(files, scope=None, nl=None, chan_fmt=None):
     """altium.read_board with the net identifier scope to use, plus a note on how it was chosen.
     scope given (job.json "net_scope"): used as it is. Otherwise Altium's Automatic rule; the project's own
     setting (a .PrjPcb option) can override that rule, so when the netlist disagrees with the sheets under
     it, the other scopes are tried and the one whose nets match the netlist best is kept."""
-    got = altium.read_board(files, scope)
+    got = altium.read_board(files, scope, chan_fmt)
     if scope or not nl:
         return (*got, f'net scope {got[4]} (' + ('job.json net_scope)' if scope else "Altium's Automatic rule)"))
     auto = got[4]
@@ -319,7 +322,7 @@ def read_sheets(files, scope=None, nl=None):
     if best_n:
         for sc in ('global', 'flat', 'hierarchical'):
             if sc == auto: continue
-            alt = altium.read_board(files, sc); n = miss(alt)
+            alt = altium.read_board(files, sc, chan_fmt); n = miss(alt)
             if n < best_n: best, best_n = alt, n
     if best[4] == auto:
         return (*best, f"net scope {auto} (Altium's Automatic rule)")
@@ -372,8 +375,9 @@ def build(bundle, prev=None, created_at=None, members=None, board=None):
         nl = altium.read_netlist(str(M['netlist']))
         if not nl:
             raise SystemExit(f'{bundle.name}: {M["netlist"].name} is not an Altium netlist this reader knows')
-    s_comps, _pin_names, s_groups, issues, scope, scope_note = read_sheets(files, M.get('net_scope'), nl)
-    extras, sch_pins = schdoc_extras(files)
+    chan_fmt = altium.channel_format(M.get('prjpcb'))
+    s_comps, _pin_names, s_groups, issues, scope, scope_note = read_sheets(files, M.get('net_scope'), nl, chan_fmt)
+    extras, sch_pins = schdoc_extras(files, chan_fmt)
     s_nets = schdoc_net_list(s_groups)
     if not M['netlist']:
         nl = schdoc_nets(s_groups)

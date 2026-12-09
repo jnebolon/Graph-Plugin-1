@@ -75,7 +75,7 @@ The first job (two sister panels, 40 sheets) re-run with this packaged version r
 ## Limits
 
 - E3.series schematic PDFs only (vector content; scanned drawings do not work).
-- Boards (Altium `.SchDoc`): connectivity, pin names and BOM only. No wiring, load or safety checks, no viewer or build/test pack. Buses, harnesses, multichannel sheets and hidden pins are not handled yet; a board that uses them is marked `incomplete`. The `.NET` and spreadsheet BOM exports, when given, are cross-checked against the schematic. The `.SchDoc` reader uses `olefile`, which ships inside the plugin (`scripts/olefile`, BSD licence).
+- Boards (Altium `.SchDoc`): connectivity, pin names and BOM only. No wiring, load or safety checks, no viewer or build/test pack. Multichannel sheets (one sheet placed several times) are read per channel. Buses, harnesses, Repeat() sheet symbols and hidden pins are not handled yet; a board that uses them is marked `incomplete`. The `.NET` and spreadsheet BOM exports, when given, are cross-checked against the schematic. The `.SchDoc` reader uses `olefile`, which ships inside the plugin (`scripts/olefile`, BSD licence).
 - BOMs: E3 parts-list PDFs, or `.xlsx` / `.xlsm` / `.csv` tables whose header names a part-number column (accepted headers and job.json overrides: `skills/panel-review/references/job-config.md`, "BOM formats"). Reading a spreadsheet BOM does not extend the review beyond control panels.
 - Device interface checks depend on reading manuals; Claude records them in findings_manual.json and they need the same confirmation as computed findings.
 - Values marked estimate in parts.json have no datasheet behind them.

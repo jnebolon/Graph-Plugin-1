@@ -289,14 +289,28 @@ def classify(folder, path):
 
 # ---------------- grouping ------------------------------------------------------------------------------
 
+def _channel_parts(sheets, info):
+    """[(sheet, designator, part)] for a group of sheets. A sheet placed by two or more sheet symbols of the
+    group is a multichannel sheet: its parts are listed once per channel with Altium's default channel
+    designator (C1 -> C1A, C1B ...), as pcb_graph.py reads them."""
+    from altium import channel_ref
+    placed = collections.Counter(os.path.basename(c.replace('\\', '/')).lower() for s in sheets for c in info[s]['children'])
+    out = []
+    for s in sheets:
+        k = placed.get(os.path.basename(s).lower(), 0)
+        for ch in ([None] if k < 2 else [(i, '') for i in range(k)]):
+            out += [(s, channel_ref(ref, ch), part) for ref, part in info[s]['parts']]
+    return out
+
+
 def _clashes(sheets, info):
     """{designator: [sheets]} for designators that appear on more than one sheet of a group.
-    A multi-part component's parts (U1 part A, U1 part B) may sit on different sheets; the same part twice may not."""
+    A multi-part component's parts (U1 part A, U1 part B) may sit on different sheets; the same part twice may not.
+    Multichannel sheets count once per channel (_channel_parts)."""
     seen = collections.defaultdict(list)               # ref -> [(sheet, part)]
-    for s in sheets:
-        for ref, part in info[s]['parts']:
-            if '?' in ref: continue                        # not annotated yet
-            seen[ref].append((s, part))
+    for s, ref, part in _channel_parts(sheets, info):
+        if '?' in ref: continue                            # not annotated yet
+        seen[ref].append((s, part))
     out = {}
     for ref, occ in seen.items():
         ss = {s for s, _ in occ}
@@ -459,7 +473,7 @@ def propose(folder, files):
 
     # 3. netlists: by project name, by overlap with a board, or as the seed of a flat board ---------------
     def gref(g):
-        return {r for s in g['sheets'] for r, _ in info[s]['parts']}
+        return {r for _, r, _ in _channel_parts(g['sheets'], info)}
 
     def attach(kind, f, refs, ev_head):
         """Attach a netlist or BOM to the best-matching board by designator overlap; True if attached."""
