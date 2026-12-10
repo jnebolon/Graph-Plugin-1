@@ -65,6 +65,7 @@ Panel scripts find the job through `PANEL_JOB` or `--job <folder>` and load it t
 
 - Python 3.9 or newer. Panel scripts need `pymupdf` and `openpyxl` (`pip install pymupdf openpyxl`). PCB scripts and the board viewer need only the standard library.
 - Clone the repo. To try your working copy in Claude, add your clone or fork as a plugin marketplace (Claude Code: `/plugin marketplace add <path or owner/repo>`), or build a file with `python tools/package.py` and upload it.
+- If your team plans the work in a shared ledger, its own onboarding page says how to get access and gives you a `CLAUDE.local.md` to put in the root of your clone. That file is gitignored and Claude Code reads it after `CLAUDE.md`, so the ledger's location and your setup stay off this public repo. Ledger numbers stay in the ledger too, and that includes commit messages and pull request text: the ledger links to the pull request, not the other way round.
 - The plugin needs the PDF Swallow connector in the organization that runs it (panel-parts and pcb-graph use it for datasheets). Scripts that only read drawings and graphs run without it.
 
 ## 4. Running it on a job
