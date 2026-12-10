@@ -23,6 +23,8 @@ Both end in the same place: a **board graph** (`board-graph/builds.json` in the 
 CLAUDE.md                          rules for Claude Code sessions working in this repo
 CONTRIBUTING.md                    this guide
 CHANGELOG.md                       one entry per version
+tests/                             tests on made-up sample jobs (tests/README.md)
+.github/workflows/tests.yml        runs the tests on every pull request
 README.md                          what the plugin does, for users
 docs/board-graph-format.md         the builds.json format (core, panel extension, sibling files)
 tools/package.py                   builds dist/panel-review-<version>.plugin
@@ -39,7 +41,7 @@ skills/
   board-viewer/                    the board graph viewer
 ```
 
-Only `.claude-plugin/plugin.json`, `README.md` and `skills/` ship in the plugin. `docs/`, `tools/`, `CLAUDE.md` and this guide stay in the repo.
+Only `.claude-plugin/plugin.json`, `README.md` and `skills/` ship in the plugin. `docs/`, `tools/`, `tests/`, `CLAUDE.md` and this guide stay in the repo.
 
 ### Where each skill's work happens
 
@@ -121,7 +123,11 @@ Read [`docs/board-graph-format.md`](docs/board-graph-format.md) first. Adding a 
 
 ## 7. Checking your change
 
-1. Compile check (above).
+1. Run the tests (standard library only; GitHub also runs them on every pull request):
+   ```
+   python -m unittest discover -s tests -t tests -v
+   ```
+   They use made-up sample jobs in `tests/sample/`. When a change is meant to alter results, update `tests/expected/` and say so in the pull request (`tests/README.md`). If you have PCB bundles on your computer, also run the optional local regression there (`PANEL_REVIEW_BUNDLES`, same README).
 2. Run the changed stage on at least one panel job and one PCB bundle you have a baseline for, and compare:
    ```
    python skills/panel-review/scripts/regress.py <baseline design_checks.csv> <job>/_panel-review/deliver/design_checks.csv

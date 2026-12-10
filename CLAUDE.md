@@ -15,7 +15,7 @@ Before changing anything, read:
 1. **The repo is public.** Never commit customer drawings, job folders, job.json/parts.json, board or job names, customer or people's names, email addresses, local paths, internal hostnames or IP addresses, or internal ticket numbers. That covers code, docs, examples, commit messages and pull request text. Use made-up names in examples. If a change needs real data to test, keep the data outside the repo and describe it without naming it.
 2. **Job folders belong to the user.** Treat supplied drawings and the board-graph records (`builds.json` beyond appending a new build, `waivers.csv`, `signoffs.csv`, and the other CSVs in `board-graph/`) as read-only unless the user says otherwise. Work on a copy when testing.
 3. **Every change ships as a release.** Branch from `main`, bump `version` in `.claude-plugin/plugin.json`, add a `CHANGELOG.md` entry, open a pull request. Don't push to `main`.
-4. **Check before you claim it works.** Compile on Python 3.9 rules, then rerun the changed stage on a job you have a baseline for and compare (`CONTRIBUTING.md` section 7). Report what you ran and what changed.
+4. **Check before you claim it works.** Run `python -m unittest discover -s tests -t tests`, then rerun the changed stage on a job you have a baseline for and compare (`CONTRIBUTING.md` section 7). Report what you ran and what changed.
 5. **Keep the board-graph core stable.** New fields are fine; renaming, removing or redefining a core field needs a schema version bump and a CHANGELOG note. Domain-only data goes under `graph.ext.<domain>`.
 6. **Plain language** in skills and findings: they are read by engineers who build the hardware.
 

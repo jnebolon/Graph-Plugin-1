@@ -1,0 +1,2 @@
+panel,breaker,rating_a,load_a,device,amps,basis,estimate,transient
+panel-a,CB1,2,1.1,PS1,1.1,datasheet,no,
