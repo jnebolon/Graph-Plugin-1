@@ -13,7 +13,7 @@ GitHub runs the same command on every pull request (Python 3.9 and 3.13 on Linux
 | File | Checks |
 |---|---|
 | `test_compile.py` | Every script compiles on the running Python (3.9 in CI catches newer syntax). |
-| `test_layout_checks.py` | Made-up records: a net label joins the same-named power port on its sheet (and is reported when there is none); DRC short-circuit lines judged by net and plating (non-plated hole, two nets, one net, pad not found, .html report); and `pcb_checks.layout` reporting where the layout and the schematic reading disagree. |
+| `test_net_labels.py` | Made-up records: a net label joins the same-named power port on its sheet, is reported when its sheet has none, and joins across sheets in global scope. |
 | `test_pcb_checks.py` | `pcb_checks.py` on the sample board: the expected findings, each planted fault found, waivers applied (a revoked one not), the finding shape, and that `builds.json` and `waivers.csv` are left alone. |
 | `test_board_graph.py` | Both samples follow the core in `docs/board-graph-format.md`; the panel-to-board-graph conversion gives the expected build; the viewer embeds both samples and links datasheets from datasheets.csv; the shared analyses run. `core_problems()` is a small checker you can point at any build. |
 | `test_bgcore.py` | The shared library `bgcore.py`: latest build per board, domain filter, finding shape and hash, waiver matching (revoked ones ignored), reading the sample bundles. |
