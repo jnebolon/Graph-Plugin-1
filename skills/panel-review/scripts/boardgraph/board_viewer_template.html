@@ -130,7 +130,9 @@ function Summary(m, g, ix){
 }
 function dsLink(d){
   const label = esc(d.doc ? `PDF Swallow ${d.doc}` : (d.file || 'document')) + (d.file && d.doc ? ` <span class="mute">${esc(d.file)}</span>` : '');
-  return d.href ? `<a href="${esc(d.href)}" target="_blank" rel="noopener">${label}</a>` : label;
+  const main = d.url || d.href;
+  return (main ? `<a href="${esc(main)}" target="_blank" rel="noopener">${label}</a>` : label)
+    + (d.url && d.href ? ` <a class="mute" href="${esc(d.href)}" target="_blank" rel="noopener">(local copy)</a>` : '');
 }
 function Components(m, g, ix){
   const rows = g.components.map(c => ({...c, ref: c.label, ds: (c.datasheets||[]).map(d => d.doc || d.file).join(', '), nets: new Set((ix.compNets[c.id]||[]).map(p => p.target)).size, pins: (ix.compNets[c.id]||[]).length}));

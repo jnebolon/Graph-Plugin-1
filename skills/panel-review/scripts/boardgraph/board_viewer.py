@@ -1,6 +1,6 @@
 """Build the board graph viewer (one self-contained HTML file) for every bundle found.
 
-usage: python -I board_viewer.py <folder> [<folder> ...] [--out <file.html>] [--no-convert] [--list]
+usage: python -I board_viewer.py <folder> [<folder> ...] [--out <file.html>] [--no-convert] [--list] [--datasheet-url <template>]
 
 A bundle is any folder (up to 3 levels below each <folder>) with board-graph/builds.json.
 A panel job is a folder with job.json and _panel-review/deliver/*_panel_graph.json. For each
@@ -10,6 +10,8 @@ any non-panel build (a PCB bundle) is never written.
 
 The viewer is written to --out, default <first folder>/board_graph_viewer.html.
 --list only prints what was found and what would be converted.
+--datasheet-url links each part's datasheet to the document library: a URL with {doc} where the
+document number goes (job.json "datasheet_url" does the same for one bundle).
 """
 import json, os, sys
 from pathlib import Path
@@ -65,11 +67,13 @@ def domains(builds_path):
 
 
 def main(argv):
-    out, convert, list_only, roots = None, True, False, []
+    out, convert, list_only, roots, ds_url = None, True, False, [], None
     it = iter(argv)
     for a in it:
         if a == "--out":
             out = next(it)
+        elif a == "--datasheet-url":
+            ds_url = next(it)
         elif a == "--no-convert":
             convert = False
         elif a == "--list":
@@ -110,7 +114,7 @@ def main(argv):
     if not bundles:
         sys.exit("no bundle with board-graph/builds.json found")
     out = out or str(Path(roots[0]) / "board_graph_viewer.html")
-    make_viewer.main(str(HERE / "board_viewer_template.html"), out, [str(b) for b in bundles])
+    make_viewer.main(str(HERE / "board_viewer_template.html"), out, [str(b) for b in bundles], ds_url)
 
 
 if __name__ == "__main__":

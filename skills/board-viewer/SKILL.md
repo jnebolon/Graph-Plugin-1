@@ -33,7 +33,7 @@ Scripts: `../panel-review/scripts/boardgraph/` (plain Python 3.9+, standard libr
 3. **What the script writes.**
    - `<folder>/board_graph_viewer.html` (or `--out <file>`).
    - `<job>/board-graph/builds.json` for a panel job, only when it is missing or older than the panel review outputs. Use `--no-convert` to skip this.
-   - Nothing else. Datasheets come from the bundle's `datasheets.csv` (written by the datasheet step); the Components tab gets a Datasheet column and a part's details link to its PDF in `specs/`. The links are relative, so keep the HTML in the folder it was written to.
+   - Nothing else. Datasheets come from the bundle's `datasheets.csv` (written by the datasheet step); the Components tab gets a Datasheet column and a part's details link to its PDF in `specs/`. Local links are relative, so keep the HTML in the folder it was written to. To link the library instead (works from any copy, including a published one), pass `--datasheet-url` with the library's document address, `{doc}` standing for the document number or `{doc_id}` for the `doc_id` column; or set it once as `datasheet_url` in the bundle's job.json.
    - It never writes a `builds.json` that holds a PCB build, never writes inside `_panel-review/`, and never touches the drawings.
 
 4. **Open it.** Give the user the path to the HTML; double-clicking opens it in a browser. When the user wants it in Claude or to share it, publish the file as a private artifact with `publish_files` (title "Board graph viewer"), or republish the existing one if the user has it; say it starts private.
