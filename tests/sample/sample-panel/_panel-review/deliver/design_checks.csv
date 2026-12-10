@@ -1,0 +1,4 @@
+panel,severity,category,check,finding,basis,status,device,net,wire
+panel-a,warning,Protection,gauge_vs_ocpd,Wire W4 (AWG 16) protected at 20 A.,UL 508A,open,,N4,W4
+panel-a,review,Safety,coil_suppression,K1 coil has no suppression.,practice,open,K1,,
+panel-b,error,Wiring,other_panel_rule,Belongs to another panel.,,open,,,

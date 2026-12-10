@@ -1,0 +1,549 @@
+{
+ "schema": "panel-graph/0",
+ "source": {
+  "revision": "A"
+ },
+ "sheets": {
+  "1": "Power distribution"
+ },
+ "devices": {
+  "CB1": {
+   "category": "circuit_breaker",
+   "pins": [
+    "1",
+    "2"
+   ],
+   "functions": [],
+   "sheets": [
+    1
+   ],
+   "pn": [
+    "CB-2A"
+   ],
+   "in_bom": true,
+   "bom": [
+    {
+     "pos": "1",
+     "pn": "CB-2A",
+     "qty": "1",
+     "supplier": "Example Co",
+     "description": "Circuit breaker 1P 2 A"
+    }
+   ],
+   "pin_aliases": {},
+   "datasheets": [
+    {
+     "file": "CB-2A.pdf",
+     "doc_number": "000001",
+     "in_pdf_swallow": true
+    }
+   ]
+  },
+  "PS1": {
+   "category": "power_supply",
+   "pins": [
+    "L/+",
+    "N/-",
+    "+",
+    "-",
+    "G"
+   ],
+   "functions": [],
+   "sheets": [
+    1
+   ],
+   "pn": [
+    "PSU-24V"
+   ],
+   "in_bom": true,
+   "bom": [
+    {
+     "pos": "2",
+     "pn": "PSU-24V",
+     "qty": "1",
+     "supplier": "Example Co",
+     "description": "Power supply 24 V DC 2.5 A"
+    }
+   ],
+   "pin_aliases": {},
+   "datasheets": [
+    {
+     "file": "PSU-24V.pdf",
+     "doc_number": "000001",
+     "in_pdf_swallow": true
+    }
+   ]
+  },
+  "K1": {
+   "category": "relay",
+   "pins": [
+    "A1",
+    "A2",
+    "11",
+    "14"
+   ],
+   "functions": [],
+   "sheets": [
+    1
+   ],
+   "pn": [
+    "RLY-24DC"
+   ],
+   "in_bom": true,
+   "bom": [
+    {
+     "pos": "3",
+     "pn": "RLY-24DC",
+     "qty": "1",
+     "supplier": "Example Co",
+     "description": "Relay 24 V DC coil"
+    }
+   ],
+   "pin_aliases": {},
+   "datasheets": [
+    {
+     "file": "RLY-24DC.pdf",
+     "doc_number": "000001",
+     "in_pdf_swallow": true
+    }
+   ]
+  },
+  "X1": {
+   "category": "terminal_strip",
+   "pins": [
+    "1",
+    "2",
+    "3",
+    "PE"
+   ],
+   "functions": [],
+   "sheets": [
+    1
+   ],
+   "pn": [
+    "TB-4"
+   ],
+   "in_bom": true,
+   "bom": [
+    {
+     "pos": "4",
+     "pn": "TB-4",
+     "qty": "1",
+     "supplier": "Example Co",
+     "description": "Terminal block"
+    }
+   ],
+   "pin_aliases": {},
+   "datasheets": [
+    {
+     "file": "TB-4.pdf",
+     "doc_number": "000001",
+     "in_pdf_swallow": true
+    }
+   ]
+  }
+ },
+ "nets": [
+  {
+   "id": "N1",
+   "name": "L1",
+   "pins": [
+    "SUPPLY:L1",
+    "CB1:1"
+   ],
+   "signals": [
+    "L1"
+   ],
+   "wires": [
+    "W1"
+   ],
+   "sheets": [
+    1
+   ]
+  },
+  {
+   "id": "N2",
+   "name": "L1-PROT",
+   "pins": [
+    "CB1:2",
+    "PS1:L/+"
+   ],
+   "signals": [
+    "L1-PROT"
+   ],
+   "wires": [
+    "W2"
+   ],
+   "sheets": [
+    1
+   ]
+  },
+  {
+   "id": "N3",
+   "name": "N",
+   "pins": [
+    "SUPPLY:N",
+    "PS1:N/-"
+   ],
+   "signals": [
+    "N"
+   ],
+   "wires": [
+    "W3"
+   ],
+   "sheets": [
+    1
+   ]
+  },
+  {
+   "id": "N4",
+   "name": "+24V",
+   "pins": [
+    "PS1:+",
+    "K1[COIL]:A1",
+    "X1:1"
+   ],
+   "signals": [
+    "+24V"
+   ],
+   "wires": [
+    "W4"
+   ],
+   "sheets": [
+    1
+   ]
+  },
+  {
+   "id": "N5",
+   "name": "0V",
+   "pins": [
+    "PS1:-",
+    "K1[COIL]:A2",
+    "X1:2"
+   ],
+   "signals": [
+    "0V"
+   ],
+   "wires": [
+    "W5"
+   ],
+   "sheets": [
+    1
+   ]
+  },
+  {
+   "id": "N6",
+   "name": "PE",
+   "pins": [
+    "PS1:G",
+    "X1:PE"
+   ],
+   "signals": [
+    "PE"
+   ],
+   "wires": [
+    "W6"
+   ],
+   "sheets": [
+    1
+   ]
+  },
+  {
+   "id": "N7",
+   "name": "RUN",
+   "pins": [
+    "K1:14",
+    "X1:3"
+   ],
+   "signals": [
+    "RUN"
+   ],
+   "wires": [
+    "W7"
+   ],
+   "sheets": [
+    1
+   ]
+  }
+ ],
+ "wires": [
+  {
+   "number": "W1",
+   "gauge": "16",
+   "color": "BLK",
+   "field": false,
+   "ends": [
+    {
+     "kind": "pin",
+     "device": "SUPPLY",
+     "func": null,
+     "pin": "L1",
+     "sheet": 1,
+     "zone": "A1"
+    },
+    {
+     "kind": "pin",
+     "device": "CB1",
+     "func": null,
+     "pin": "1",
+     "sheet": 1,
+     "zone": "A1"
+    }
+   ],
+   "sheets": [
+    1
+   ],
+   "zones": [
+    "A1"
+   ],
+   "net": "N1"
+  },
+  {
+   "number": "W2",
+   "gauge": "16",
+   "color": "BLK",
+   "field": false,
+   "ends": [
+    {
+     "kind": "pin",
+     "device": "CB1",
+     "func": null,
+     "pin": "2",
+     "sheet": 1,
+     "zone": "A1"
+    },
+    {
+     "kind": "pin",
+     "device": "PS1",
+     "func": null,
+     "pin": "L/+",
+     "sheet": 1,
+     "zone": "A1"
+    }
+   ],
+   "sheets": [
+    1
+   ],
+   "zones": [
+    "A1"
+   ],
+   "net": "N2"
+  },
+  {
+   "number": "W3",
+   "gauge": "16",
+   "color": "BLK",
+   "field": false,
+   "ends": [
+    {
+     "kind": "pin",
+     "device": "SUPPLY",
+     "func": null,
+     "pin": "N",
+     "sheet": 1,
+     "zone": "A1"
+    },
+    {
+     "kind": "pin",
+     "device": "PS1",
+     "func": null,
+     "pin": "N/-",
+     "sheet": 1,
+     "zone": "A1"
+    }
+   ],
+   "sheets": [
+    1
+   ],
+   "zones": [
+    "A1"
+   ],
+   "net": "N3"
+  },
+  {
+   "number": "W4",
+   "gauge": "16",
+   "color": "BLK",
+   "field": false,
+   "ends": [
+    {
+     "kind": "pin",
+     "device": "PS1",
+     "func": null,
+     "pin": "+",
+     "sheet": 1,
+     "zone": "A1"
+    },
+    {
+     "kind": "pin",
+     "device": "K1",
+     "func": null,
+     "pin": "A1",
+     "sheet": 1,
+     "zone": "A1"
+    }
+   ],
+   "sheets": [
+    1
+   ],
+   "zones": [
+    "A1"
+   ],
+   "net": "N4"
+  },
+  {
+   "number": "W5",
+   "gauge": "16",
+   "color": "BLK",
+   "field": false,
+   "ends": [
+    {
+     "kind": "pin",
+     "device": "PS1",
+     "func": null,
+     "pin": "-",
+     "sheet": 1,
+     "zone": "A1"
+    },
+    {
+     "kind": "pin",
+     "device": "K1",
+     "func": null,
+     "pin": "A2",
+     "sheet": 1,
+     "zone": "A1"
+    }
+   ],
+   "sheets": [
+    1
+   ],
+   "zones": [
+    "A1"
+   ],
+   "net": "N5"
+  },
+  {
+   "number": "W6",
+   "gauge": "16",
+   "color": "BLK",
+   "field": false,
+   "ends": [
+    {
+     "kind": "pin",
+     "device": "PS1",
+     "func": null,
+     "pin": "G",
+     "sheet": 1,
+     "zone": "A1"
+    },
+    {
+     "kind": "pin",
+     "device": "X1",
+     "func": null,
+     "pin": "PE",
+     "sheet": 1,
+     "zone": "A1"
+    }
+   ],
+   "sheets": [
+    1
+   ],
+   "zones": [
+    "A1"
+   ],
+   "net": "N6"
+  },
+  {
+   "number": "W7",
+   "gauge": "16",
+   "color": "BLK",
+   "field": false,
+   "ends": [
+    {
+     "kind": "pin",
+     "device": "K1",
+     "func": null,
+     "pin": "14",
+     "sheet": 1,
+     "zone": "A1"
+    },
+    {
+     "kind": "pin",
+     "device": "X1",
+     "func": null,
+     "pin": "3",
+     "sheet": 1,
+     "zone": "A1"
+    }
+   ],
+   "sheets": [
+    1
+   ],
+   "zones": [
+    "A1"
+   ],
+   "net": "N7"
+  }
+ ],
+ "jumpers": [],
+ "cables": [],
+ "checks": {
+  "xref_label": [],
+  "duplicate_pin_label": []
+ },
+ "tag_reconciliation": {
+  "in_schematic_and_pid": [],
+  "schematic_only": [],
+  "pid_only": [],
+  "note": "no P&ID in the sample"
+ },
+ "inferred_devices": [],
+ "bom_designations_not_drawn": [],
+ "issues": [],
+ "datasheet_coverage": [
+  {
+   "device": "CB1",
+   "category": "circuit_breaker",
+   "part_numbers": [
+    "CB-2A"
+   ],
+   "docs": [
+    "000001"
+   ],
+   "covered": true
+  },
+  {
+   "device": "PS1",
+   "category": "power_supply",
+   "part_numbers": [
+    "PSU-24V"
+   ],
+   "docs": [
+    "000001"
+   ],
+   "covered": true
+  },
+  {
+   "device": "K1",
+   "category": "relay",
+   "part_numbers": [
+    "RLY-24DC"
+   ],
+   "docs": [
+    "000001"
+   ],
+   "covered": true
+  },
+  {
+   "device": "X1",
+   "category": "terminal_strip",
+   "part_numbers": [
+    "TB-4"
+   ],
+   "docs": [
+    "000001"
+   ],
+   "covered": true
+  }
+ ]
+}

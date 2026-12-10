@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.2 — 2026-12-10
+Tests anyone can run, on made-up sample jobs, and a check on every pull request. No change to what the plugin does.
+- tests/sample/make_sample.py writes two invented jobs: a PCB board graph with a fault planted for most PCB rules and two waivers (one revoked), and a control panel as the panel review leaves it.
+- tests (standard library unittest): pcb_checks.py gives the expected findings, applies waivers and leaves builds.json and waivers.csv alone; both samples follow the board graph core (`core_problems()` checks any build against docs/board-graph-format.md); the panel conversion gives the expected build; the viewer and the shared analyses run; every script compiles.
+- test_local_bundles.py (optional, skipped unless PANEL_REVIEW_BUNDLES is set): on a folder of real PCB bundles, copied to a temp folder first, findings and rebuilt graphs must match what the bundles hold.
+- .github/workflows/tests.yml runs the tests on Python 3.9 and 3.13 (Linux) and 3.13 (Windows) for every pull request.
+- Validated: 19 tests pass; the local regression passes on 37 PCB bundles (findings and rebuilds identical).
+- CONTRIBUTING.md, CLAUDE.md and .gitignore point to the tests.
+
 ## 0.15.1 — 2026-12-09
 Docs for contributors: how to change the plugin, and the board graph format other plugins can build on. No change to what the plugin does.
 - CONTRIBUTING.md rewritten as a contributor guide: what each skill runs and writes, how to run a panel job and a PCB bundle, how to add a skill, a panel rule or a PCB rule, the rules that always apply (public repo, user records read-only, Python 3.9), checking a change, releasing, and building your own plugin on the board graph.

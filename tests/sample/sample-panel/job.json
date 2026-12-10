@@ -1,0 +1,11 @@
+{
+ "job_name": "Sample panel job",
+ "panels": {
+  "panel-a": {
+   "schematic": "drawings/panel-a.pdf",
+   "bom": "drawings/panel-a-bom.xlsx",
+   "revision": "A",
+   "safety_relay": null
+  }
+ }
+}

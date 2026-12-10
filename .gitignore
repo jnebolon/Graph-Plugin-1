@@ -17,6 +17,10 @@ findings_manual.json
 *.xlsx
 !skills/**/templates/*
 
+# The made-up sample jobs the tests use are the one exception
+!tests/sample/**/job.json
+!tests/sample/**/_panel-review/
+
 # OS
 .DS_Store
 Thumbs.db

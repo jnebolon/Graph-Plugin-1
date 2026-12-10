@@ -1,0 +1,3 @@
+waiver_id,bundle_id,rule,subject_key,evidence_hash,reason,waived_by_name,waived_at,revoked_at,revoked_by_name
+w-0001,,single_pin_net,single_pin_net:net=NC_1,,Address pin left open on purpose,Sample Engineer,2026-01-01T00:00:00+00:00,,
+w-0002,,unconnected_symbol_pins,unconnected_symbol_pins:ref=U1,,Revoked waiver: must not apply,Sample Engineer,2026-01-01T00:00:00+00:00,2026-01-01T00:00:00+00:00,Sample Engineer
