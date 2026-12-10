@@ -10,34 +10,22 @@ usage: python -I shared_analyses.py <bundle_dir> [<bundle_dir> ...] > report.md
 Each bundle_dir needs board-graph/builds.json; board-graph/waivers.csv is optional.
 The last build of each board in builds.json is analysed.
 """
-import csv, json, sys
+import csv, json, os, sys
 from collections import Counter, defaultdict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent))
+import bgcore  # noqa: E402
 
 csv.field_size_limit(10**9)
 
 
 def load(bundle):
-    bundle = Path(bundle)
-    builds = json.loads((bundle / "board-graph" / "builds.json").read_text(encoding="utf-8"))
-    last = {}
-    for b in builds:
-        g = b["graph"]
-        if b["build_no"] >= last.get(g["board"], {"build_no": -1})["build_no"]:
-            last[g["board"]] = b
-    wp = bundle / "board-graph" / "waivers.csv"
-    waivers = [w for w in csv.DictReader(wp.open(encoding="utf-8"))] if wp.exists() and wp.stat().st_size else []
-    waivers = [w for w in waivers if not w.get("revoked_at")]
-    return [(b["graph"], waivers) for b in last.values()]
+    waivers = bgcore.read_waivers(bundle)
+    return [(b["graph"], waivers) for b in bgcore.latest(bgcore.load_builds(bundle))]
 
 
-def subject_key(f):
-    if f.get("subject_key"):
-        return f["subject_key"]
-    for k in ("ref", "net", "lib_ref", "mpn"):
-        if f.get(k):
-            return f"{f['rule']}:{k}={f[k]}"
-    return None
+subject_key = bgcore.subject_key
 
 
 # 1 ---------------------------------------------------------------- inventory

@@ -1,0 +1,12 @@
+{
+  "name": "__plugin__",
+  "version": "0.1.0",
+  "description": "__description__",
+  "author": {
+    "name": "__author__"
+  },
+  "keywords": [
+    "board graph",
+    "design review"
+  ]
+}

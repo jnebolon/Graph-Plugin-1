@@ -2,7 +2,7 @@
 
 The board graph is how this plugin hands a design's connectivity to anything else: the board viewer, the PCB checks, and plugins written by other people. This page is the contract. It describes what the writers in this repo produce today; where the writers differ, it says so.
 
-Status: describes `board-graph/0` (PCB builds) and `board-graph/1` (panel builds) as written by plugin version 0.15. Readers in this repo use only the **core** (section 3) and so work on both.
+Status: describes `board-graph/1` as written by plugin version 0.17 (PCB and panel builds), and the older `board-graph/0` PCB builds still found in job folders. Readers in this repo use only the **core** (section 3) and so work on both. `skills/panel-review/scripts/boardgraph/bgcore.py` implements the reading, finding and waiver rules on this page; use it rather than writing your own.
 
 ## 1. Where it lives
 
@@ -158,8 +158,8 @@ The board viewer uses `wires` from this block; nothing else in the repo reads it
 
 | `schema_version` | Written by | Difference |
 |---|---|---|
-| `board-graph/0` | `pcb_graph.py` (builder `panel-review pcb_graph/1`), and an earlier PCB pipeline (builder `board-graph-builder/1`) whose builds may still sit in job folders | PCB only; no `graph.domain`, no `ext`. |
-| `board-graph/1` | `boardgraph/panel_to_board_graph.py` (builder `panel-to-board-graph/0.1-pilot`) | Same core, plus `graph.domain` and `graph.ext.<domain>`. |
+| `board-graph/0` | `pcb_graph.py` before plugin 0.17.0 (builder `panel-review pcb_graph/1`), and an earlier PCB pipeline (builder `board-graph-builder/1`); builds may still sit in job folders | PCB only; no `graph.domain`, no `ext`. |
+| `board-graph/1` | `pcb_graph.py` from 0.17.0 (`graph.domain` `pcb`), and `boardgraph/panel_to_board_graph.py` (builder `panel-to-board-graph/0.1-pilot`, `graph.domain` `panel`) | Same core, plus `graph.domain` and `graph.ext.<domain>`. |
 
 A reader should accept both, take a missing `graph.domain` as `pcb`, and check `schema_version` only to refuse versions it doesn't know. When the core changes in a way that breaks readers (a field renamed, removed or redefined), the version goes up and the CHANGELOG says what changed. Adding a field doesn't change the version.
 

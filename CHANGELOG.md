@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.0 — 2026-12-10
+One shared board-graph library, and a starter for colleagues who want their own plugin.
+- New `skills/panel-review/scripts/boardgraph/bgcore.py`: reading builds.json, picking the latest build per board (optionally per domain), finding bundles, reading waivers and findings.json, making a finding (subject_key, evidence_hash), applying waivers, and the core conformance check that was in the tests. pcb_checks.py, pcb_graph.py, make_viewer.py, shared_analyses.py and panel_to_board_graph.py now use it instead of their own copies. Findings and their hashes are unchanged.
+- pcb_graph.py writes `schema_version` `board-graph/1` with `graph.domain` `pcb`. Readers already took a missing domain as pcb, so old `board-graph/0` builds still read the same; users see the new version string on their next PCB build.
+- New `tools/new_plugin.py` and `templates/plugin-starter/`: makes a new plugin folder with a working example rule, a copy of bgcore.py (and the viewer with `--with-viewer`), the sample board, tests and a CI workflow. CONTRIBUTING.md section 10 describes it.
+- CONTRIBUTING.md: once the tests check passes, contributors may approve and merge their own pull requests. Layout and rule-writing sections point to bgcore.py. The format spec and CLAUDE.md updated to match.
+- tools/package.py takes the plugin name from plugin.json.
+- Validated: 31 tests pass (2 skipped), new test_bgcore.py and test_starter.py included; the local regression on 37 real PCB bundles gives the same findings, and every rebuilt graph passes the core check with domain pcb.
+
 ## 0.16.1 — 2026-12-10
 Datasheet links that work from any copy of the viewer. (Was meant for PR 23, but that PR was merged before this change.)
 - Library links: `board_viewer.py --datasheet-url <template>` (or job.json `datasheet_url`) links each document to the document library, with `{doc}` replaced by its document number (or `{doc_id}` by the optional `doc_id` column of datasheets.csv), so the link works from any copy of the viewer, including a published one. The local PDF stays as a second "(local copy)" link.

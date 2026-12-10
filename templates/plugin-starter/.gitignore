@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Built plugin packages (tools/package.py)
+dist/
+*.plugin
+
+# Never commit customer job data
+board-graph/
+_panel-review/
+job.json
+parts.json
+*.pdf
+*.xlsx
+# the made-up sample the tests use is the exception
+!tests/sample/**/board-graph/
+
+# Personal Claude Code notes
+/CLAUDE.local.md

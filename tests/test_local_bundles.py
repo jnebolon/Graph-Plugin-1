@@ -17,6 +17,7 @@ from pathlib import Path
 
 from helpers import load
 
+import bgcore
 import pcb_checks
 
 ROOT = os.environ.get('PANEL_REVIEW_BUNDLES')
@@ -102,6 +103,8 @@ class LocalBundles(unittest.TestCase):
                 dst = self.tmp / b.name
                 shutil.copytree(b, dst, ignore=lambda d, names: [x for x in names if x in HEAVY])
                 new, _, _ = pcb_graph.run(dst, out=self.tmp / f'{b.name}.json', quiet=True, board=board)
+                self.assertEqual(bgcore.core_problems(new), [], f'{b.name}: rebuilt build breaks the core')
+                self.assertEqual(new['graph'].get('domain'), 'pcb')
                 og, ng = base['graph'], new['graph']
                 self.assertEqual(sorted(c['label'] for c in ng['components']), sorted(c['label'] for c in og['components']),
                                  f'{b.name}: parts changed')
