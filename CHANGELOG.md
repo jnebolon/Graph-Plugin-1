@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 — 2026-12-10
+Datasheet links in the board graph viewer.
+- make_viewer.py: when a bundle has a datasheet index (job.json `datasheet_index`, default `datasheets.csv`), each component whose part number is listed gets its documents (`datasheets`: PDF Swallow document number, file, status, and a link relative to the viewer when the file is in the bundle's `specs/`). Part numbers match ignoring case, spaces and hyphens, and through job.json `pn_aliases`. Added only to the viewer's embedded copy; builds.json is still only read.
+- board_viewer_template.html: the Components tab gets a Datasheet column when any part has one, and a part's details show its datasheets with a link to the PDF.
+- board-viewer skill and references/job-config.md describe it. New test: tests/test_board_graph.py `test_viewer_links_datasheets`.
+- Validated: 20 tests pass (2 skipped, as before); on a real PCB bundle with 32 datasheet rows, 67 parts got a datasheet and the links opened the PDFs from specs/.
+
 ## 0.15.2 — 2026-12-10
 Tests anyone can run, on made-up sample jobs, and a check on every pull request. No change to what the plugin does.
 - tests/sample/make_sample.py writes two invented jobs: a PCB board graph with a fault planted for most PCB rules and two waivers (one revoked), and a control panel as the panel review leaves it.

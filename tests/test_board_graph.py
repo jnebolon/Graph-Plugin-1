@@ -110,6 +110,25 @@ class Viewer(unittest.TestCase):
             self.assertIn('panel-a', html)
             self.assertIn('protection_not_referenced', html, 'PCB findings.json or build findings are embedded')
 
+    def test_viewer_links_datasheets(self):
+        with TempCopy(SAMPLE / 'sample-pcb') as bundle:
+            (bundle / 'specs').mkdir()
+            (bundle / 'specs' / 'Maker_MCU-0001_datasheet.pdf').write_bytes(b'%PDF-1.4\n')
+            (bundle / 'datasheets.csv').write_text(
+                'part_number,doc_number,file,status\n'
+                'mcu 0001,000123,Maker_MCU-0001_datasheet.pdf,in library\n'   # case, spaces and hyphens ignored
+                'SNS-0002,000124,not_in_specs.pdf,in library\n', encoding='utf-8')
+            before = (bundle / 'board-graph' / 'builds.json').read_bytes()
+            out = bundle / 'viewer.html'
+            run_script(BOARDGRAPH / 'board_viewer.py', bundle, '--out', out)
+            html = out.read_text(encoding='utf-8')
+            self.assertIn('"datasheets":[{"doc":"000123","file":"Maker_MCU-0001_datasheet.pdf","status":"in library",'
+                          '"href":"specs/Maker_MCU-0001_datasheet.pdf"}]', html)
+            self.assertIn('"datasheets":[{"doc":"000124","file":"not_in_specs.pdf","status":"in library","href":null}]', html,
+                          'a file that is not in specs/ gets no link')
+            self.assertEqual(html.count('"datasheets":'), 3, 'only listed parts (U1, U2, U3) get datasheets')
+            self.assertEqual((bundle / 'board-graph' / 'builds.json').read_bytes(), before, 'builds.json is only read')
+
     def test_viewer_list_writes_nothing(self):
         with TempCopy(SAMPLE) as folder:
             out = run_script(BOARDGRAPH / 'board_viewer.py', folder, '--list')

@@ -15,7 +15,7 @@ Scripts: `../panel-review/scripts/boardgraph/` (plain Python 3.9+, standard libr
 |---|---|
 | `board_viewer.py` | Finds bundles, refreshes panel jobs, writes the viewer. The one to run. |
 | `board_viewer_template.html` | The viewer page; `__DATA__` is replaced by the boards. |
-| `make_viewer.py` | Embeds the latest build of each board into the template; shows `board-graph/findings.json` (pcb-checks) in place of the build's own findings when it is for the same build. |
+| `make_viewer.py` | Embeds the latest build of each board into the template; shows `board-graph/findings.json` (pcb-checks) in place of the build's own findings when it is for the same build; adds each part's datasheets from the bundle's `datasheets.csv` (PDF Swallow document number, and a link to the PDF when it is in the bundle's `specs/`). |
 | `panel_to_board_graph.py` | Writes a panel review (`_panel-review/deliver/`) as `<job>/board-graph/builds.json`. |
 | `shared_analyses.py` | Inventory, net membership, where-used, findings + waivers, connectivity checks, as Markdown. |
 
@@ -33,7 +33,8 @@ Scripts: `../panel-review/scripts/boardgraph/` (plain Python 3.9+, standard libr
 3. **What the script writes.**
    - `<folder>/board_graph_viewer.html` (or `--out <file>`).
    - `<job>/board-graph/builds.json` for a panel job, only when it is missing or older than the panel review outputs. Use `--no-convert` to skip this.
-   - Nothing else. It never writes a `builds.json` that holds a PCB build, never writes inside `_panel-review/`, and never touches the drawings.
+   - Nothing else. Datasheets come from the bundle's `datasheets.csv` (written by the datasheet step); the Components tab gets a Datasheet column and a part's details link to its PDF in `specs/`. The links are relative, so keep the HTML in the folder it was written to.
+   - It never writes a `builds.json` that holds a PCB build, never writes inside `_panel-review/`, and never touches the drawings.
 
 4. **Open it.** Give the user the path to the HTML; double-clicking opens it in a browser. When the user wants it in Claude or to share it, publish the file as a private artifact with `publish_files` (title "Board graph viewer"), or republish the existing one if the user has it; say it starts private.
 

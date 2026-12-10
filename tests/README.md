@@ -14,7 +14,7 @@ GitHub runs the same command on every pull request (Python 3.9 and 3.13 on Linux
 |---|---|
 | `test_compile.py` | Every script compiles on the running Python (3.9 in CI catches newer syntax). |
 | `test_pcb_checks.py` | `pcb_checks.py` on the sample board: the expected findings, each planted fault found, waivers applied (a revoked one not), the finding shape, and that `builds.json` and `waivers.csv` are left alone. |
-| `test_board_graph.py` | Both samples follow the core in `docs/board-graph-format.md`; the panel-to-board-graph conversion gives the expected build; the viewer embeds both samples; the shared analyses run. `core_problems()` is a small checker you can point at any build. |
+| `test_board_graph.py` | Both samples follow the core in `docs/board-graph-format.md`; the panel-to-board-graph conversion gives the expected build; the viewer embeds both samples and links datasheets from datasheets.csv; the shared analyses run. `core_problems()` is a small checker you can point at any build. |
 | `test_local_bundles.py` | Optional, on real boards on your own computer (below). Skipped otherwise. |
 | `sample/` | Made-up jobs, written by `sample/make_sample.py`: `sample-pcb` (one board with a fault planted for most PCB rules, and two waivers) and `sample-panel` (one panel as the panel review leaves it). |
 | `expected/` | The results the samples should give. |
