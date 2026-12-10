@@ -128,9 +128,14 @@ function Summary(m, g, ix){
   c2.append(table([['k','Class'],['v','Count']], cnt(g.nets, n => n.net_class ? n.net_class + (n.voltage != null ? ` ${n.voltage} V` : '') : 'unclassified').map(([k,v]) => ({k,v}))));
   two.append(c1, c2); m.append(two);
 }
+function dsLink(d){
+  const label = esc(d.doc ? `PDF Swallow ${d.doc}` : (d.file || 'document')) + (d.file && d.doc ? ` <span class="mute">${esc(d.file)}</span>` : '');
+  return d.href ? `<a href="${esc(d.href)}" target="_blank" rel="noopener">${label}</a>` : label;
+}
 function Components(m, g, ix){
-  const rows = g.components.map(c => ({...c, ref: c.label, nets: new Set((ix.compNets[c.id]||[]).map(p => p.target)).size, pins: (ix.compNets[c.id]||[]).length}));
+  const rows = g.components.map(c => ({...c, ref: c.label, ds: (c.datasheets||[]).map(d => d.doc || d.file).join(', '), nets: new Set((ix.compNets[c.id]||[]).map(p => p.target)).size, pins: (ix.compNets[c.id]||[]).length}));
   const cols = [['ref','Ref'],['element_type','Type'],['part_number','Part number'],['manufacturer','Maker'],['value','Value'],['description','Description'],['pins','Pins'],['nets','Nets'],['sheet','Sheet']];
+  if (g.components.some(c => c.datasheets?.length)) cols.push(['ds','Datasheet']);
   let holder = document.createElement('div');
   m.append(searchBox('Filter by ref, part number, description…', q => { const r = rows.filter(x => [x.ref,x.part_number,x.description,x.element_type,x.value].join(' ').toLowerCase().includes(q)); holder.replaceChildren(table(cols, r, open)); }), holder);
   const open = c => { focus = {kind:'comp', id: c.id}; tab = 'Neighbourhood'; render(); };
@@ -183,6 +188,7 @@ function Neighbourhood(m, g, ix){
   if (focus.kind === 'comp'){
     const c = ix.comp[focus.id] || {};
     det.innerHTML += `<p><b>${esc(c.label)}</b> ${esc(c.element_type||'')} · ${esc(c.part_number||'')} ${esc(c.description||'')}${c.unconnected_pins?.length ? ` · <span class="mute">unconnected: ${esc(c.unconnected_pins.join(', '))}</span>` : ''}</p>`;
+    if (c.datasheets?.length) det.innerHTML += `<p>Datasheet: ${c.datasheets.map(dsLink).join(' · ')}</p>`;
     det.append(table([['pin','Pin'],['net','Net'],['cls','Class', x => x.cls],['others','Also on this net']], (ix.compNets[focus.id]||[]).map(p => ({pin:p.pin, net: ix.net[p.target]?.label, cls: nclass(ix.net[p.target]||{}), others: (ix.netMembers[p.target]||[]).filter(q => q.source !== focus.id).map(q => refOf(q.source)+'.'+q.pin).slice(0,30).join(', ')}))));
   } else {
     const n = ix.net[focus.id] || {}; det.innerHTML += `<p><b>${esc(n.label)}</b> ${nclass(n)}${n.net_class_source ? ` <span class="mute">(${esc(n.net_class_source)})</span>` : ''}</p>`;
