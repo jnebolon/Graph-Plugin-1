@@ -2,7 +2,7 @@
 
 A Cowork plugin for checking an industrial control-panel design before it is built. It reads the panel schematic PDFs and BOMs in a job folder on a connected drive, gets every datasheet into PDF Swallow with correct part numbers, builds a wire-by-wire graph of each panel, runs wiring, load, protection, safety and logic checks, and writes a tabbed Claude Doc for the build engineer plus a build/test pack in the job folder.
 
-Version 0.6.0 reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-list PDFs or spreadsheets (`.xlsx`, `.xlsm`, `.csv`). It also builds a connection graph and BOM for PCB assemblies from **Altium** schematic sheets (`.SchDoc`), listed under `boards` in job.json; boards get the graph, the datasheet list and the graph-level design checks (pcb-checks). AutoCAD Electrical is planned. Setup classifies every file in the folder, proposes the panels and boards it finds with the evidence for each, and writes job.json only for the groups you confirm; files no reader handles yet (Visio, AutoCAD, scans) are listed, not skipped.
+It reads **Zuken E3.series** schematic PDFs. BOMs can be E3 parts-list PDFs or spreadsheets (`.xlsx`, `.xlsm`, `.csv`). It also builds a connection graph and BOM for PCB assemblies from **Altium** schematic sheets (`.SchDoc`), listed under `boards` in job.json; boards get the graph, the datasheet list and the graph-level design checks (pcb-checks). AutoCAD Electrical is planned. Setup classifies every file in the folder, proposes the panels and boards it finds with the evidence for each, and writes job.json only for the groups you confirm; files no reader handles yet (Visio, AutoCAD, scans) are listed, not skipped.
 
 ## What you need
 
@@ -64,6 +64,10 @@ Stage scripts: graph_build, enrich, validate, markups → checks, dschecks, revi
 ## Regression
 
 The first job (two sister panels, 40 sheets) re-run with this packaged version reproduces the original 174 findings by panel, severity and rule (one rule renamed: `loop_budget_lr80` → `loop_budget`). Version 0.2.0 adds 6 markup findings on that job: no markups found, revision blocks read, and both field-wiring documents flagged as referring to the previous schematic revision. Keep that job's `design_checks.csv` as a baseline and run `regress.py` after changing any script.
+
+## Contributing
+
+To change the plugin, add a skill or a check rule, or build your own plugin on its board graphs, start with `CONTRIBUTING.md`. The board graph format (`board-graph/builds.json`) is specified in `docs/board-graph-format.md`.
 
 ## Installing in another organization
 

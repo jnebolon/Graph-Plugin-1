@@ -21,6 +21,7 @@ findings_manual.json
 .DS_Store
 Thumbs.db
 
-# Local-only: operator notes (NAS address, local paths) and Claude Code hook state
-/CLAUDE.md
+# Local-only: personal Claude Code notes (shared drives, local paths) and hook state.
+# CLAUDE.md is shared and committed; put anything personal in CLAUDE.local.md.
+/CLAUDE.local.md
 .omc/

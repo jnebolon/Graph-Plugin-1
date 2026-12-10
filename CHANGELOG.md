@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.1 — 2026-12-09
+Docs for contributors: how to change the plugin, and the board graph format other plugins can build on. No change to what the plugin does.
+- CONTRIBUTING.md rewritten as a contributor guide: what each skill runs and writes, how to run a panel job and a PCB bundle, how to add a skill, a panel rule or a PCB rule, the rules that always apply (public repo, user records read-only, Python 3.9), checking a change, releasing, and building your own plugin on the board graph.
+- CLAUDE.md is now committed: shared rules for Claude Code sessions in this repo. Personal and company-internal notes move to CLAUDE.local.md, which is gitignored.
+- docs/board-graph-format.md (new): the builds.json format: build envelope, the core every reader may rely on (components, pins, nets, erc), the panel extension block (graph.ext.panel), schema versions board-graph/0 and /1, the finding shape and findings.json, and the user records (waivers, sign-offs, net annotations).
+- README: points to the guide and the format; drops a stale version number. panel_to_board_graph.py: docstring no longer names example panels.
+
 ## 0.15.0 — 2026-12-09
 Altium multichannel sheets.
 - altium.py, pcb_graph.py: a sheet placed by two or more sheet symbols is read once per symbol (a channel), in the natural order of the symbols' names, with the project's ChannelDesignatorFormatString (default `$Component$ChannelAlpha`: C1 -> C1A, C1B ...); each channel's labels, ports and sheet entries stay in that channel. Repeat() symbols and a repeated sheet that itself places sheets are still reported as unsupported.
