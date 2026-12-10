@@ -6,7 +6,8 @@ Tests anyone can run, on made-up sample jobs, and a check on every pull request.
 - tests (standard library unittest): pcb_checks.py gives the expected findings, applies waivers and leaves builds.json and waivers.csv alone; both samples follow the board graph core (`core_problems()` checks any build against docs/board-graph-format.md); the panel conversion gives the expected build; the viewer and the shared analyses run; every script compiles.
 - test_local_bundles.py (optional, skipped unless PANEL_REVIEW_BUNDLES is set): on a folder of real PCB bundles, copied to a temp folder first, findings and rebuilt graphs must match what the bundles hold.
 - .github/workflows/tests.yml runs the tests on Python 3.9 and 3.13 (Linux) and 3.13 (Windows) for every pull request.
-- Validated: 19 tests pass; the local regression passes on 37 PCB bundles (findings and rebuilds identical).
+- .gitattributes keeps the sample files byte-for-byte (LF) on Windows checkouts, since build ids hash them.
+- Validated: 19 tests pass, also on GitHub (3.9 Linux, 3.13 Linux and Windows); the local regression passes on 37 PCB bundles (findings and rebuilds identical).
 - CONTRIBUTING.md, CLAUDE.md and .gitignore point to the tests.
 
 ## 0.15.1 — 2026-12-09
