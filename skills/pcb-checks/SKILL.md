@@ -42,6 +42,7 @@ Each finding has `rule`, `severity`, `category`, `basis`, `detail`, a subject (`
 | Build completeness | `netlist_schdoc_mismatch`, `netlist_part_not_in_schdoc` | error | the sheets and the netlist disagree; the board cannot be fully checked |
 | | `schdoc_unsupported_feature`, `schdoc_sheet_entry_unlinked` | warning | sheets the reader cannot follow fully (buses, Repeat() symbols, hidden pins, unlinked sheet entries) |
 | Drawings & BOM | `bom_lists_dnp_part` | warning | a part marked DNI/DNP on the schematic is on the BOM |
+| | `dnp_comment_hidden` | info | a hidden Comment says DNI/DNP but the printed schematic shows a part: read as fitted, confirm with the designer |
 | | `bom_omission` | warning; info for non-electrical No-BOM parts | a fitted part has no BOM line; a part kind of "No BOM" is named in the finding |
 | | `bom_part_number_differs`, `bom_quantity_mismatch` | warning | BOM and schematic disagree on a part number or a quantity |
 | | `bom_designator_not_in_schematic` | warning; info for the bare board | the BOM lists a designator that is not drawn |

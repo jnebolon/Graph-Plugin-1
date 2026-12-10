@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.1 — 2026-12-10
+Two fixes found by re-running the review on a 35-board set with layouts.
+- altium_pcb.py: on a multichannel board the layout check now uses the designator printed on the board (C1A, C1B ...), read from the component's designator text in the `.PcbDoc`, instead of the shared schematic designator (C1). Before, only part of such a board was compared with the layout, because every channel's copy of a part had the same name. The old name is still used when a layout has no designator texts.
+- A Comment of DNI/DNP that is hidden on the schematic no longer marks the part do-not-install, in the graph or in a BOM made from the sheets. The printed schematic does not show it, so the part is read as fitted, and a new note `dnp_comment_hidden` (info) asks to confirm with the designer. A shown DNI Comment works as before.
+- Validated: 45 tests pass (2 skipped); new tests cover both fixes and fail on 0.18.0. On the 35 boards, three multichannel boards that agreed with their layout only in part (541 of 813, 243 of 1346 and 381 of 1384 pins) now agree on every connected pin. The only pins left out are a part missing from the layout and single-pin nets, which a layout has no net for. Four `bom_lists_dnp_part` warnings for parts with a hidden DNI Comment are now `dnp_comment_hidden` notes, two notes that followed from reading them as DNI are gone, and six test points with a hidden DNI Comment get the new note; no other finding changed.
+
 ## 0.18.0 — 2026-12-10
 Confirm schematic findings against the layout before reporting them. A review flagged an ESD part as ungrounded, and read an Altium DRC short-circuit report as a power-to-ground short. Neither was true: the layout grounds the part, and the DRC pads sit on non-plated holes.
 - altium.py: a net label now joins the same-named power port on its own sheet in every net scope, as Altium does. Before, this only happened in global scope, so a `GND` label beside `GND` power ports became a separate net. A label named like a power port with no such port on its sheet stays separate and is reported (`schdoc_label_named_like_power_port`, warning).
