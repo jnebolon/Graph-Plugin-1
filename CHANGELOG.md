@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0 — 2026-12-10
+Checks come from the schematics only. Removes the layout reading added in 0.18.0, and keeps its schematic fix.
+- Removed `altium_pcb.py` (the .PcbDoc and DRC report reader). pcb_checks.py no longer adds `pcb_layout_net_differs`, `drc_short_circuit` or `layout_conflict`, and job.json `pcbdoc` and `drc` are no longer read.
+- Removed the pcb-checks step that asked for errors to be confirmed in a second file (layout, PCB update logs, drill files). The skill now says not to raise findings from layout outputs such as a DRC report.
+- Kept: a net label joins the same-named power port on its own sheet in every scope, and `schdoc_label_named_like_power_port` (warning) when its sheet has no such port.
+- Validated: 37 tests pass (2 skipped), including the net-label tests (now tests/test_net_labels.py) and the 0.18.1 hidden-DNI tests. The local regression on 37 real PCB bundles gives the same results as 0.18.1 (the three boards 0.18.1 changes still differ from their stored builds, as they did there).
+
 ## 0.18.1 — 2026-12-10
 A hidden "DNI" Comment no longer marks a part do-not-install. Found by re-running the review on a 35-board set: some parts carry a Comment of DNI that is hidden on the schematic, while the print shows a part number and the BOM buys the part, and they were reported as `bom_lists_dnp_part`.
 - altium.py, pcb_graph.py: parameters hidden on the schematic (`ISHIDDEN=T`) are recorded. A DNI/DNP match in a hidden Comment no longer sets `dnp` and no longer leaves the part off a BOM made from the sheets. A new note, `dnp_comment_hidden` (info), asks to confirm with the designer. A shown DNI Comment works as before.

@@ -22,11 +22,6 @@ Where findings come from:
   - graph rules: computed here from the board-graph core (components, pins, nets).
   - carried: a build written before this rule set (with its own erc.findings) keeps the findings of
     rules this script does not compute, marked source=build, so nothing is lost.
-  - layout: when the board's Altium .PcbDoc is found (job.json board "pcbdoc", else the one .PcbDoc beside
-    the "project"), its pads are compared with the graph's nets (pcb_layout_net_differs), and the Design
-    Rule Check report's short-circuit lines (job.json "drc", else "Design Rule Check*.drc" or .html near the
-    project) are judged against the layout's nets and hole plating (drc_short_circuit). A graph finding on
-    a part or net the layout reads differently is marked layout_conflict, with a note in its detail.
 Datasheet rules (supply limits, control pins, required pins, setting resistors) are not computed here.
 """
 import collections, csv, json, os, re, sys
@@ -95,14 +90,11 @@ CAT = {  # rule -> (category, basis)
     'diode_polarity_unknown': ('Power & protection', 'pin names'),
     'protection_not_referenced': ('Power & protection', 'graph'),
     'schdoc_label_named_like_power_port': ('Build completeness', 'SchDoc reader limits'),
-    'pcb_layout_net_differs': ('Build completeness', 'SchDoc reading vs PcbDoc pads'),
-    'drc_short_circuit': ('Layout', 'Altium DRC report vs PcbDoc nets and plating'),
 }
-LAYOUT_RULES = {'pcb_layout_net_differs', 'drc_short_circuit'}
 GRAPH_RULES = {r for r in CAT} - {'netlist_schdoc_mismatch', 'netlist_part_not_in_schdoc', 'schdoc_unsupported_feature',
                                   'schdoc_sheet_entry_unlinked', 'preflight_ref_unannotated', 'bom_designator_not_in_schematic',
                                   'bom_part_number_differs', 'bom_quantity_mismatch', 'bom_lists_dnp_part', 'bom_omission',
-                                  'dnp_comment_hidden', 'net_annotation_stale', 'schdoc_label_named_like_power_port'} - LAYOUT_RULES
+                                  'dnp_comment_hidden', 'net_annotation_stale', 'schdoc_label_named_like_power_port'}
 CROSS_SEVERITY = {'netlist_schdoc_mismatch': 'error', 'netlist_part_not_in_schdoc': 'error',
                   'schdoc_unsupported_feature': 'warning', 'schdoc_sheet_entry_unlinked': 'warning',
                   'preflight_ref_unannotated': 'info', 'bom_designator_not_in_schematic': 'warning',
@@ -488,105 +480,13 @@ def promote(X, cross):
     return out
 
 
-# ----------------------------------------------------------------------------------------- layout
-def layout_files(bundle, board):
-    """(PcbDoc, DRC report) for a board from job.json, or (None, None). Paths are relative to the bundle."""
-    try:
-        job = json.loads((Path(bundle) / 'job.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return None, None
-    B = (job.get('boards') or {}).get(board) or {}
-    def given(k):
-        return Path(bundle) / B[k] if B.get(k) and (Path(bundle) / B[k]).is_file() else None
-    pcb, drc = given('pcbdoc'), given('drc')
-    proj = given('project')
-    if proj and not pcb:
-        docs = sorted(proj.parent.glob('*.PcbDoc')) or sorted(proj.parent.glob('*.pcbdoc'))
-        pcb = docs[0] if len(docs) == 1 else None
-    if proj and not drc:
-        found = [p for p in proj.parent.rglob('Design Rule Check*') if p.suffix.lower() in ('.drc', '.html', '.htm')
-                 and not any(part in SKIP_DIRS or part in ('History', '__Previews') for part in p.parts)]
-        found.sort(key=lambda p: (p.suffix.lower() != '.drc', -p.stat().st_mtime))
-        drc = found[0] if found else None
-    return pcb, drc
-
-
-def layout(F, X, pcb_path, drc_path):
-    """Compare the graph with the PcbDoc's pads, and judge the DRC report's short circuits. Returns the
-    graph pins (ref, pin) whose net the layout reads differently, and the nets they are on in the graph."""
-    import altium_pcb
-    try:
-        pcb = altium_pcb.read_pcbdoc(str(pcb_path))
-    except Exception as e:                                       # a layout this reader cannot follow
-        F.add('pcb_layout_net_differs', 'info', f'{pcb_path.name}: not compared ({e}).', f'detail=unreadable')
-        return set(), set()
-    gnet = {}
-    for p in X.g['pins']:
-        gnet[(ref_of(p['source']), p['pin'])] = p['target']
-    pnet = {pin: n for n, pins in altium_pcb.pcb_nets(pcb).items() for pin in pins}
-    common = [k for k in gnet if k in pnet]
-    by_pcb, by_graph = collections.defaultdict(set), collections.defaultdict(set)
-    for k in common:
-        by_pcb[pnet[k]].add(gnet[k]); by_graph[gnet[k]].add(pnet[k])
-    odd_pins, odd_nets = set(), set()
-    def label(nid):
-        return (X.nets.get(nid) or {}).get('label') or nid.split('::', 1)[-1]
-    for pn, gs in sorted(by_pcb.items()):
-        if len(gs) < 2:
-            continue
-        main = max(gs, key=lambda n: (label(n) == pn, sum(1 for k in common if gnet[k] == n), n))
-        minor = sorted(gs - {main})                     # the main one: the same name as the layout's, else the largest
-        pins = sorted((f'{r}.{p}' for (r, p) in common if pnet[(r, p)] == pn and gnet[(r, p)] in minor), key=natural)
-        odd_pins |= {(r, p) for (r, p) in common if pnet[(r, p)] == pn and gnet[(r, p)] in minor}; odd_nets |= set(minor)
-        F.add('pcb_layout_net_differs', 'warning',
-              f"The layout ({pcb_path.name}) has one net {pn} where the schematic reading has "
-              f"{len(gs)}: {', '.join(sorted(label(n) for n in gs))}. Pins read apart: {', '.join(pins[:10])}. "
-              f"Usually a reader limit (net label vs power port, scope); findings on these pins are suspect.",
-              f'net={pn}', dict(pcb_net=pn, graph_nets=sorted(label(n) for n in gs), pins=pins), net=pn)
-    for gn, ps in sorted(by_graph.items()):
-        if len(ps) < 2:
-            continue
-        pins = sorted((f'{r}.{p}' for (r, p) in common if gnet[(r, p)] == gn), key=natural)
-        odd_nets.add(gn)
-        F.add('pcb_layout_net_differs', 'warning',
-              f"Schematic net {label(gn)} is {len(ps)} nets in the layout ({pcb_path.name}): {', '.join(sorted(ps))}. "
-              f"Pins: {', '.join(pins[:10])}. Either the layout is out of date or the schematic reading joined them wrongly.",
-              f'net={label(gn)};split', dict(graph_net=label(gn), pcb_nets=sorted(ps), pins=pins), net=label(gn))
-    if drc_path:
-        for s in altium_pcb.drc_shorts(str(drc_path), pcb):
-            sev = {'short': 'error', 'unknown': 'warning'}.get(s['verdict'], 'info')
-            nets = ', '.join(f'{ly}: {"/".join(n) or "none"}' for ly, n in sorted((s.get('pour_nets') or {}).items()))
-            F.add('drc_short_circuit', sev,
-                  f"{drc_path.name}: {s['violations']} short-circuit violation(s) on {s['subject']}"
-                  f"{' (pour nets ' + nets + ')' if nets else ''}. "
-                  + {'short': 'A real short: ', 'no_short': 'Not a short: ', 'unknown': 'Not settled: '}[s['verdict']] + s['why'] + '.',
-                  f"pad={s['subject']}", dict(verdict=s['verdict'], pad=s.get('pad'), pour_nets=s.get('pour_nets'),
-                                              violations=s['violations']),
-                  ref=(s.get('pad') or {}).get('ref'))
-    return odd_pins, odd_nets
-
-
-def check(g, waivers, layout_paths=(None, None)):
+def check(g, waivers):
     X = Ctx(g)
     F = Findings()
     connectivity(F, X)
     signals(F, X)
     power(F, X)
     bom_text(F, X)
-    graph_found = list(F.items)
-    if layout_paths[0]:
-        odd_pins, odd_nets = layout(F, X, *layout_paths)
-        odd_refs = {r for r, _ in odd_pins}
-        labels = {(X.nets.get(n) or {}).get('label') or n.split('::', 1)[-1] for n in odd_nets}
-        for f in graph_found:
-            if (f.get('ref') and f['ref'] in odd_refs) or (f.get('net') and f['net'] in labels) or \
-                    any(n in (f.get('detail') or '') for n in labels if '#' in n):
-                f['layout_conflict'] = True
-                f['detail'] += ' The layout reads this part or net differently (see pcb_layout_net_differs): ' \
-                               'confirm in the layout before reporting.'
-        for f in F.items:
-            if f['rule'] in LAYOUT_RULES:
-                f['source'] = 'layout'
     items = promote(X, (g.get('cross_checks') or {}).get('items') or [])
     items += F.items
     computed = GRAPH_RULES | {i['rule'] for i in items}
@@ -626,7 +526,7 @@ def run_bundle(bundle, created_at=None):
     boards = []
     for b in latest(builds):
         g = b['graph']
-        items, inputs = check(g, waivers, layout_files(bundle, g['board']))
+        items, inputs = check(g, waivers)
         open_ = [f for f in items if not f['waived']]
         boards.append(dict(
             board=g['board'], build_id=b['build_id'], build_no=b['build_no'], completeness=g.get('completeness'),
