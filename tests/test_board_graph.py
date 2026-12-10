@@ -4,50 +4,9 @@ import unittest
 
 from helpers import BOARDGRAPH, SAMPLE, SCRIPTS, TempCopy, check_expected, load, run_script
 
-CORE_COMPONENT = ('id', 'label', 'element_type', 'part_number', 'bom_status', 'dnp', 'unconnected_pins')
-CORE_PIN = ('source', 'target', 'pin', 'pin_name', 'electrical', 'polarity')
-CORE_NET = ('id', 'label', 'net_class', 'voltage', 'active_low')
-NET_CLASSES = {None, 'power', 'ground', 'bus', 'ac_line', 'ac_neutral', 'protective_earth'}
+import bgcore
 
-
-def core_problems(build):
-    """Ways a build breaks the core contract in docs/board-graph-format.md (empty list = conforms)."""
-    bad = []
-    for k in ('build_id', 'build_no', 'schema_version', 'graph', 'created_at'):
-        if k not in build:
-            bad.append(f'envelope: no {k}')
-    g = build.get('graph') or {}
-    if build.get('schema_version') not in ('board-graph/0', 'board-graph/1'):
-        bad.append(f"unknown schema_version {build.get('schema_version')}")
-    if g.get('build') != build.get('build_no'):
-        bad.append('graph.build differs from build_no')
-    if g.get('completeness') not in ('complete', 'incomplete'):
-        bad.append('graph.completeness')
-    comps = {c.get('id') for c in g.get('components', [])}
-    nets = {n.get('id') for n in g.get('nets', [])}
-    for c in g.get('components', []):
-        bad += [f"component {c.get('id')}: no {k}" for k in CORE_COMPONENT if k not in c]
-        if not str(c.get('id', '')).startswith('C::') or c.get('id') != f"C::{c.get('label')}":
-            bad.append(f"component id {c.get('id')} is not C::<label>")
-    for n in g.get('nets', []):
-        bad += [f"net {n.get('id')}: no {k}" for k in CORE_NET if k not in n]
-        if not str(n.get('id', '')).startswith('N::'):
-            bad.append(f"net id {n.get('id')} is not N::<name>")
-        if n.get('net_class') not in NET_CLASSES:
-            bad.append(f"net {n.get('id')}: net_class {n.get('net_class')}")
-    for p in g.get('pins', []):
-        bad += [f"pin {p.get('source')}.{p.get('pin')}: no {k}" for k in CORE_PIN if k not in p]
-        if p.get('source') not in comps:
-            bad.append(f"pin source {p.get('source')} is not a component")
-        if p.get('target') not in nets:
-            bad.append(f"pin target {p.get('target')} is not a net")
-    for f in (g.get('erc') or {}).get('findings', []):
-        if not all(f.get(k) for k in ('rule', 'severity', 'detail', 'evidence_hash')):
-            bad.append(f"erc finding {f.get('rule')} lacks the finding shape")
-    for k, v in g.items():
-        if v == '':
-            bad.append(f"graph.{k} is '' (absent values are null)")
-    return bad
+core_problems = bgcore.core_problems
 
 
 class SampleBuildsConform(unittest.TestCase):

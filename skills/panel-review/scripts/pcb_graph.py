@@ -1,4 +1,4 @@
-"""Board graph (builds.json) for a PCB bundle: Altium .SchDoc sheets + netlist + BOM -> board-graph/0.
+"""Board graph (builds.json) for a PCB bundle: Altium .SchDoc sheets + netlist + BOM -> board-graph/1 (domain pcb).
 
     python pcb_graph.py <bundle> [<bundle> ...] [--board <name>] [--append] [--out <file>] [--quiet]
 
@@ -21,7 +21,7 @@ What it does, per bundle:
      match the designator count are recorded.
   4. Classifies nets (ground, power with nominal voltage, bus) and applies engineer-confirmed PCB-coil
      annotations (board-graph/net_annotations.csv).
-  5. Writes one build in the board-graph/0 shape the board viewer and shared_analyses.py read. The
+  5. Writes one build in the board-graph/1 shape (graph.domain 'pcb') the board viewer and shared_analyses.py read. The
      SchDoc/netlist/BOM disagreements go in graph.cross_checks; erc.findings is left empty, because
      design findings are a separate step.
 
@@ -42,10 +42,14 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import altium                          # noqa: E402
+for _p in (Path(HERE) / 'boardgraph', Path(HERE)):   # boardgraph/ beside this file, or copied flat next to it
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+import bgcore                          # noqa: E402
 from bom import parse_bom              # noqa: E402
 
 csv.field_size_limit(10**9)
-SCHEMA = 'board-graph/0'
+SCHEMA = bgcore.SCHEMA                 # board-graph/1 (builds before 0.17.0 say board-graph/0, same core, no domain)
 BUILDER = 'panel-review pcb_graph/1'
 NS = uuid.UUID('0b5d7a51-6c1e-4f53-9a43-3f1f6a0e2c77')
 ELECTRICAL = {'0': 'Input', '1': 'IO', '2': 'Output', '3': 'OpenCollector', '4': 'Passive', '5': 'HiZ',
@@ -66,8 +70,7 @@ SEV_ORDER = ('error', 'warning', 'info')
 
 # ---------------------------------------------------------------------------------------- helpers
 def canon_hash(obj):
-    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
-                          .encode('utf-8')).hexdigest()
+    return bgcore.canon_hash(obj)
 
 
 def sha256_file(p):
@@ -595,7 +598,7 @@ def build(bundle, prev=None, created_at=None, members=None, board=None):
                      for f in cross)
     created_at = created_at or datetime.now(timezone.utc).isoformat()
     graph = dict(
-        board=board, build=build_no, mode='hookup', schema_version=SCHEMA, completeness='incomplete' if incomplete else 'complete',
+        board=board, build=build_no, domain='pcb', mode='hookup', schema_version=SCHEMA, completeness='incomplete' if incomplete else 'complete',
         components=comp_list, pins=pins, nets=list(nets.values()),
         erc=dict(count=0, findings=[], by_severity={s: 0 for s in SEV_ORDER}, finding_inputs={},
                  note='Design findings are not computed when the graph is built; they are a separate step.'),
@@ -607,7 +610,7 @@ def build(bundle, prev=None, created_at=None, members=None, board=None):
         provenance=dict(schema='provenance/1', digest=digest, members=[{k: m[k] for k in ('name', 'role', 'sha256')} for m in members]),
         conventions=dict(
             scope='Schematic-domain only: no SI, PDN impedance/IR-drop, DRC/DFM, thermal or EMI.',
-            schema='board-graph/0 - DB-free, per-board, schematic-domain; written by the panel-review plugin (pcb_graph.py).',
+            schema=f'{SCHEMA} - DB-free, per-board, schematic-domain (graph.domain pcb); written by the panel-review plugin (pcb_graph.py).',
             sources=('Nets and members from the exported netlist' if M['netlist'] else 'Nets and members from the .SchDoc sheets (no netlist in the bundle)')
                     + '; pin names, ERC pin types, parameters and footprints from the .SchDoc sheets; '
                     + ('part numbers from the BOM by designator.' if M['bom'] else 'part numbers from the .SchDoc Manufacturer Part Number parameters (no BOM in the bundle).'),

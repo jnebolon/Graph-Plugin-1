@@ -7,7 +7,7 @@ description: Opens the board graph viewer, one HTML page that shows PCB board gr
 
 The panel-report stage (`run_all.py outputs`) already writes a panel job's `board-graph/builds.json` and refreshes the viewer in the job's parent folder after every review. Run this skill to open the viewer, to build it for another folder, or after the scripts ran in the cloud.
 
-One self-contained HTML file with the latest build of every board and panel embedded. It reads the shared board-graph core (`components`, `pins`, `nets`, `erc.findings`), so PCB bundles (`board-graph/0`) and panel jobs (`board-graph/1`, `domain: panel`) open in the same page. It also has a **Load builds.json** button, so one copy can open any other bundle later without Claude.
+One self-contained HTML file with the latest build of every board and panel embedded. It reads the shared board-graph core (`components`, `pins`, `nets`, `erc.findings`), so PCB bundles (`domain: pcb`, or older `board-graph/0` builds) and panel jobs (`domain: panel`) open in the same page. It also has a **Load builds.json** button, so one copy can open any other bundle later without Claude.
 
 Scripts: `../panel-review/scripts/boardgraph/` (plain Python 3.9+, standard library only).
 

@@ -9,13 +9,16 @@ Reads <job>/_panel-review/deliver/<panel>_panel_graph.json, design_checks.csv,
 load_budget.csv, *_fieldwiring_vs_asbuilt.csv, <job>/files/members.csv, <job>/job.json.
 It does not write anything inside _panel-review.
 """
-import csv, hashlib, json, re, sys, uuid
+import csv, hashlib, json, os, re, sys, uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent))
+import bgcore  # noqa: E402
+
 csv.field_size_limit(10**9)
-SCHEMA = "board-graph/1"
+SCHEMA = bgcore.SCHEMA
 BUILDER = "panel-to-board-graph/0.1-pilot"
 NS = uuid.UUID("6f1d3c3e-2b0c-4b6a-9b55-0c1f2a4d9e10")  # fixed namespace: same input -> same ids
 SEV = {"error", "warning", "info", "review"}
@@ -26,7 +29,7 @@ def sha256_file(p):
 
 
 def canon_hash(obj):
-    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return bgcore.canon_hash(obj, ensure_ascii=True)   # this writer's hashes have always been ASCII-escaped
 
 
 def read_csv(p):

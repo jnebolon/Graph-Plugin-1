@@ -12,6 +12,9 @@ any copy of the viewer. builds.json is only read."""
 import csv, json, os, re, sys
 from pathlib import Path
 from urllib.parse import quote
+
+sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent))
+import bgcore  # noqa: E402
 csv.field_size_limit(10**9)
 KEEP_EXT_PANEL = ("wires",)
 
@@ -69,20 +72,12 @@ def slim(b, waivers, checked=None, ds=None):
 def main(tpl, out, bundles, datasheet_url=None):
     boards = []
     for bd in (Path(x).resolve() for x in bundles):
-        builds = json.loads((bd / "board-graph" / "builds.json").read_text(encoding="utf-8"))
-        wp = bd / "board-graph" / "waivers.csv"
-        wv = [w for w in csv.DictReader(wp.open(encoding="utf-8")) if not w.get("revoked_at")] if wp.exists() and wp.stat().st_size else []
-        fp = bd / "board-graph" / "findings.json"
-        checked = {}
-        if fp.exists():
-            fd = json.loads(fp.read_text(encoding="utf-8"))
-            checked = {x["build_id"]: dict(x, ruleset=fd.get("ruleset"), created_at=fd.get("created_at")) for x in fd.get("boards", [])}
-        last = {}
-        for b in builds:
-            if b["build_no"] >= last.get(b["graph"]["board"], {"build_no": -1})["build_no"]:
-                last[b["graph"]["board"]] = b
+        builds = bgcore.load_builds(bd)
+        wv = bgcore.read_waivers(bd)
+        checked = bgcore.read_findings(bd)
+        last = bgcore.latest(builds)
         ds = datasheet_index(bd, Path(out).resolve().parent, datasheet_url)
-        boards += [slim(b, wv, checked.get(b["build_id"]), ds) for b in last.values()]
+        boards += [slim(b, wv, checked.get(b["build_id"]), ds) for b in last]
     data = json.dumps(boards, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     Path(out).write_text(Path(tpl).read_text(encoding="utf-8").replace("__DATA__", data), encoding="utf-8")
     print(out, len(boards), "boards", Path(out).stat().st_size, "bytes")

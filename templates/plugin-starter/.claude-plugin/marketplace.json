@@ -1,0 +1,16 @@
+{
+  "name": "__plugin__",
+  "owner": {
+    "name": "__author__"
+  },
+  "metadata": {
+    "description": "__description__"
+  },
+  "plugins": [
+    {
+      "name": "__plugin__",
+      "source": "./",
+      "description": "__description__"
+    }
+  ]
+}

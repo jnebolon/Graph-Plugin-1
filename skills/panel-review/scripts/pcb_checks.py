@@ -24,16 +24,22 @@ Where findings come from:
     rules this script does not compute, marked source=build, so nothing is lost.
 Datasheet rules (supply limits, control pins, required pins, setting resistors) are not computed here.
 """
-import collections, csv, hashlib, json, os, re, sys
+import collections, csv, json, os, re, sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+HERE = Path(os.path.abspath(__file__)).parent
+for _p in (HERE / 'boardgraph', HERE):          # boardgraph/ beside this file, or copied flat next to it
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+import bgcore  # noqa: E402
+from bgcore import canon_hash  # noqa: E402  (used below and by other scripts)
 
 csv.field_size_limit(10**9)
 RULESET = 'pcb_checks/1'
 SCHEMA = 'board-findings/1'
 SEV_ORDER = ('error', 'warning', 'info')
-SKIP_DIRS = {'_panel-review', 'board-graph', 'specs', 'datasheets', 'files', 'where-used', '.git', 'node_modules',
-             '_board-viewer', '_bundles'}
+SKIP_DIRS = bgcore.SKIP_DIRS
 
 PASSIVE = {'resistor', 'capacitor', 'inductor', 'ferrite'}
 MECHANICAL = {'testpoint', 'fiducial', 'mounting_hole', 'board', 'connector'}
@@ -94,11 +100,6 @@ CROSS_SEVERITY = {'netlist_schdoc_mismatch': 'error', 'netlist_part_not_in_schdo
                   'bom_omission': 'warning', 'net_annotation_stale': 'warning'}
 
 
-def canon_hash(obj):
-    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
-                          .encode('utf-8')).hexdigest()
-
-
 def natural(s):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', s or '')]
 
@@ -113,9 +114,8 @@ class Findings:
 
     def add(self, rule, severity, detail, subject, inputs=None, **fields):
         """subject: 'ref=U3', 'net=SDA', 'mpn=X', 'pin=2;lib_ref=X', 'bom_line=4;kind=voltage'."""
-        f = dict(rule=rule, severity=severity, detail=detail, subject_key=f'{rule}:{subject}', **fields)
+        f = bgcore.finding(rule, severity, detail, subject, inputs, **fields)
         inputs = inputs or {}
-        f['evidence_hash'] = canon_hash(dict(rule=rule, subject=f['subject_key'], inputs=inputs))
         f['source'] = 'graph'
         self.items.append(f)
         if inputs:
@@ -490,37 +490,22 @@ def check(g, waivers):
     for f in (g.get('erc') or {}).get('findings') or []:   # a build from before this rule set
         if f['rule'] not in computed and f['rule'] not in CAT:
             f = dict(f, source='build')
-            if not f.get('subject_key'):
-                for k in ('ref', 'net', 'lib_ref', 'mpn'):
-                    if f.get(k):
-                        f['subject_key'] = f"{f['rule']}:{k}={f[k]}"
-                        break
+            if not f.get('subject_key') and bgcore.subject_key(f):
+                f['subject_key'] = bgcore.subject_key(f)
             items.append(f)
         elif f['rule'] in CAT and f['rule'] not in GRAPH_RULES and not (g.get('cross_checks') or {}).get('items'):
             items.append(dict(f, source='build'))          # old build: its BOM/netlist checks have no cross_checks
-    by_hash = {w['evidence_hash']: w for w in waivers if w.get('evidence_hash')}
-    by_key = {w['subject_key']: w for w in waivers if w.get('subject_key')}
     for f in items:
         cat, basis = CAT.get(f['rule'], ('Datasheet (earlier build)', 'earlier build'))
         f.setdefault('category', cat); f.setdefault('basis', basis)
-        w = by_hash.get(f.get('evidence_hash')) or by_key.get(f.get('subject_key'))
-        f['waived'] = bool(w)
-        f['waiver_id'] = w.get('waiver_id') if w else None
-        f['status'] = 'waived' if w else 'open'
+    bgcore.apply_waivers(items, waivers, derive_key=False)
     items.sort(key=lambda f: (SEV_ORDER.index(f['severity']) if f['severity'] in SEV_ORDER else 9, f['category'],
                               f['rule'], natural(f.get('subject_key') or '')))
     return items, F.inputs
 
 
 def latest(builds):
-    last = {}
-    for b in builds:
-        g = b['graph']
-        if (g.get('domain') or 'pcb') != 'pcb':
-            continue
-        if b['build_no'] >= last.get(g['board'], {'build_no': -1})['build_no']:
-            last[g['board']] = b
-    return list(last.values())
+    return bgcore.latest(builds, domain='pcb')
 
 
 def plugin_version():
@@ -533,10 +518,8 @@ def plugin_version():
 
 def run_bundle(bundle, created_at=None):
     bg = Path(bundle) / 'board-graph'
-    builds = json.loads((bg / 'builds.json').read_text(encoding='utf-8'))
-    wp = bg / 'waivers.csv'
-    waivers = [w for w in csv.DictReader(wp.open(encoding='utf-8')) if not w.get('revoked_at')] \
-        if wp.exists() and wp.stat().st_size else []
+    builds = bgcore.load_builds(bundle)
+    waivers = bgcore.read_waivers(bundle)
     boards = []
     for b in latest(builds):
         g = b['graph']
@@ -577,18 +560,7 @@ def row(board, f):
 
 
 def bundles_in(root, depth=3):
-    root = Path(root)
-    if (root / 'board-graph' / 'builds.json').exists():
-        yield root
-        return
-    if depth == 0:
-        return
-    try:
-        kids = sorted(p for p in root.iterdir() if p.is_dir() and p.name not in SKIP_DIRS and not p.name.startswith('.'))
-    except OSError:
-        return
-    for k in kids:
-        yield from bundles_in(k, depth - 1)
+    return bgcore.find_bundles(root, depth)
 
 
 def main(argv):

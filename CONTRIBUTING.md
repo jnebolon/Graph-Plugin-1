@@ -28,6 +28,8 @@ tests/                             tests on made-up sample jobs (tests/README.md
 README.md                          what the plugin does, for users
 docs/board-graph-format.md         the builds.json format (core, panel extension, sibling files)
 tools/package.py                   builds dist/panel-review-<version>.plugin
+tools/new_plugin.py                starts a new plugin of your own from templates/plugin-starter (section 10)
+templates/plugin-starter/          the starter plugin new_plugin.py copies (never ships)
 skills/
   panel-review/                    the shared method, plus everything the other skills use:
     SKILL.md                         the review method and stage order
@@ -35,13 +37,14 @@ skills/
     templates/                       starting files for job.json, parts.json, findings_manual.json
     scripts/                         all Python, shared by every skill
       boardgraph/                    board-graph writers and readers (panel -> board graph, viewer, shared analyses)
+        bgcore.py                      the shared library: read builds, pick the latest, make findings, apply waivers
       olefile/                       vendored reader for Altium files (BSD licence)
   panel-setup|parts|graph|checks|report/   one skill per panel stage
   pcb-graph/  pcb-checks/          PCB board graph and PCB design findings
   board-viewer/                    the board graph viewer
 ```
 
-Only `.claude-plugin/plugin.json`, `README.md` and `skills/` ship in the plugin. `docs/`, `tools/`, `tests/`, `CLAUDE.md` and this guide stay in the repo.
+Only `.claude-plugin/plugin.json`, `README.md` and `skills/` ship in the plugin. `docs/`, `tools/`, `templates/`, `tests/`, `CLAUDE.md` and this guide stay in the repo.
 
 ### Where each skill's work happens
 
@@ -107,10 +110,10 @@ Edit that stage's `SKILL.md`. Keep the steps numbered and say plainly where Clau
 Panel rules live in `checks.py` (wiring, protection, safety), `dschecks.py` (datasheet facts) and `review.py` / `deep.py`. Each rule appends a finding with a severity (`error`, `warning`, `review`, `info`), a rule name and a message that says what is wrong, where, and what to do. Add the rule to `skills/panel-review/references/check-catalogue.md` with its code basis.
 
 ### Add a PCB check rule
-PCB rules live in `pcb_checks.py`. Each rule is one `F.add(rule, severity, detail, subject, inputs, ref=/net=/...)` call inside `connectivity`, `signals`, `power` or `bom_text`. Register the rule in `CAT` (its category and basis). The `subject` becomes the finding's `subject_key`, which is what a waiver names, so keep it stable: changing it un-waives findings users already accepted. Read only the board-graph core (see the format spec) so the rule works on builds from every writer.
+PCB rules live in `pcb_checks.py`. Each rule is one `F.add(rule, severity, detail, subject, inputs, ref=/net=/...)` call (it builds the finding with `bgcore.finding`) inside `connectivity`, `signals`, `power` or `bom_text`. Register the rule in `CAT` (its category and basis). The `subject` becomes the finding's `subject_key`, which is what a waiver names, so keep it stable: changing it un-waives findings users already accepted. Read only the board-graph core (see the format spec) so the rule works on builds from every writer.
 
 ### Change the board graph
-Read [`docs/board-graph-format.md`](docs/board-graph-format.md) first. Adding a field is fine. Renaming or removing a core field, or changing what a value means, breaks other readers: raise it with the maintainers first, bump the schema version, and say so in the CHANGELOG. Domain-only data (wiring, panel config, anything a PCB does not have) goes under `graph.ext.<domain>`, not in the core. After a graph change, rebuild the board viewer and check it still opens your test jobs.
+Read [`docs/board-graph-format.md`](docs/board-graph-format.md) first. Code that reads builds, picks the latest one, makes findings or applies waivers goes through `boardgraph/bgcore.py`, so every reader agrees; change it there, not in a copy. Adding a field is fine. Renaming or removing a core field, or changing what a value means, breaks other readers: raise it with the maintainers first, bump the schema version, and say so in the CHANGELOG. Domain-only data (wiring, panel config, anything a PCB does not have) goes under `graph.ext.<domain>`, not in the core. After a graph change, rebuild the board viewer and check it still opens your test jobs.
 
 ## 6. Rules that always apply
 
@@ -142,7 +145,8 @@ Read [`docs/board-graph-format.md`](docs/board-graph-format.md) first. Adding a 
 3. Bump `version` in `.claude-plugin/plugin.json`: patch for fixes and docs, minor for new behaviour, and say in the CHANGELOG when a change affects what users see in their job folders.
 4. Add a `CHANGELOG.md` entry: version, date, one line of what it is for, then what changed per file and how it was validated.
 5. Open a pull request against `main`. Say what you ran it on and what changed in the results.
-6. After merge, users get it by syncing the marketplace or by a new `.plugin` file (`python tools/package.py`).
+6. Wait for the **tests** check on the pull request to pass. That check is the gate: once it is green you may approve and merge your own pull request; no second reviewer is required. Ask someone else to look first when the change touches the board-graph core, `bgcore.py`, or how waivers match, because other readers depend on those.
+7. After merge, users get it by syncing the marketplace or by a new `.plugin` file (`python tools/package.py`).
 
 ## 9. Installing
 
@@ -151,11 +155,26 @@ Read [`docs/board-graph-format.md`](docs/board-graph-format.md) first. Adding a 
 
 ## 10. Building your own plugin on the board graph
 
-A plugin that only reads board graphs does not need this repo's code. It needs:
+You can add a skill to this plugin (section 5), or start a plugin of your own that reads the board graphs this one writes. For your own:
 
-1. The format: [`docs/board-graph-format.md`](docs/board-graph-format.md). Read the latest build of each board, use the core fields, ignore `ext` blocks you do not know.
-2. Its own `.claude-plugin/plugin.json` and `skills/<name>/SKILL.md`, laid out as here.
-3. To write findings that waivers can match, use the finding shape in the spec (rule, severity, detail, subject_key, evidence_hash).
-4. To leave the user's records alone: write your own files next to `builds.json`, never into it.
+```
+python tools/new_plugin.py ../emc-checks --name emc-checks --description "EMC checks on PCB board graphs" --with-viewer
+```
 
-`skills/panel-review/scripts/boardgraph/shared_analyses.py` is a small working example of a reader that runs on both PCB and panel graphs.
+That makes a new folder (outside this repo; make it its own git repository) with:
+
+- `.claude-plugin/plugin.json`, `marketplace.json`, `README.md`, `CHANGELOG.md`, and a `CLAUDE.md` with the same rules as here;
+- `skills/emc-checks/SKILL.md` and `scripts/example_checks.py`, one working rule (an IC power pin with no decoupling capacitor) that reads the latest PCB build, writes its own `board-graph/emc-checks-findings.json` and honours the user's waivers;
+- `scripts/boardgraph/bgcore.py`, a copy of this repo's shared library (plus the viewer with `--with-viewer`), with `SOURCE.txt` saying which panel-review version it came from;
+- `tests/` with a copy of the made-up sample board and a test for the example rule, and a GitHub workflow that runs them;
+- `tools/package.py` to build a `.plugin` file.
+
+Run its tests (`python -m unittest discover -s tests -t tests`), then replace the example rule with your own. To pick up a newer `bgcore.py` later, copy it over from this repo and update `SOURCE.txt`.
+
+Whatever you build, keep to the contract:
+
+1. The format: [`docs/board-graph-format.md`](docs/board-graph-format.md). Read the latest build of each board (`bgcore.latest`), use the core fields, ignore `ext` blocks you do not know.
+2. Findings that waivers can match: the finding shape in the spec (`bgcore.finding`, `bgcore.apply_waivers`).
+3. Leave the user's records alone: write your own files next to `builds.json`, never into it, `waivers.csv` or `signoffs.csv`.
+
+`skills/panel-review/scripts/boardgraph/shared_analyses.py` is a small example of a reader that runs on both PCB and panel graphs.

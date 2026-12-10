@@ -6,7 +6,7 @@ from helpers import ROOT
 
 class Compile(unittest.TestCase):
     def test_all_scripts_compile(self):
-        files = sorted((ROOT / 'skills').rglob('*.py')) + sorted((ROOT / 'tools').rglob('*.py')) + sorted((ROOT / 'tests').rglob('*.py'))
+        files = sorted((ROOT / 'skills').rglob('*.py')) + sorted((ROOT / 'tools').rglob('*.py')) + sorted((ROOT / 'tests').rglob('*.py')) + sorted((ROOT / 'templates').rglob('*.py'))
         self.assertTrue(files)
         for f in files:
             with self.subTest(file=str(f.relative_to(ROOT))):
