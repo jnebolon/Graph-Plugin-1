@@ -1,11 +1,11 @@
 ---
 name: pcb-checks
-description: Design findings for PCB board graphs. Use when the user says "check this PCB", "find design issues on the board", "run the PCB checks", "/pcb-checks", or after the pcb-graph skill has built a bundle's board-graph/builds.json. Turns the build's schematic/netlist/BOM cross-checks into findings and runs the hookup rules on the graph (connectivity, open-drain pull-ups, reset/enable pins, differential pairs, capacitor ratings, protection parts), applies existing waivers, writes board-graph/findings.json and design_checks.csv, and refreshes the board viewer.
+description: Design findings for PCB board graphs. Use when the user says "check this PCB", "find design issues on the board", "run the PCB checks", "/pcb-checks", or after the pcb-graph skill has built a bundle's board-graph/builds.json. Turns the build's schematic/netlist/BOM cross-checks into findings and runs the hookup rules on the graph (connectivity, open-drain pull-ups, reset/enable pins, differential pairs, capacitor ratings, protection parts), checks the schematic reading and the Altium DRC report against the board's .PcbDoc, applies existing waivers, writes board-graph/findings.json and design_checks.csv, and refreshes the board viewer.
 ---
 
 # PCB checks
 
-Script: `../panel-review/scripts/pcb_checks.py` (Python 3.9+, standard library only). It reads the latest build of each board in `board-graph/builds.json`; build the graph first with the `pcb-graph` skill.
+Script: `../panel-review/scripts/pcb_checks.py` (Python 3.9+, standard library only; the layout checks use `altium_pcb.py` and `olefile/` from the same folder). It reads the latest build of each board in `board-graph/builds.json`; build the graph first with the `pcb-graph` skill.
 
 This is Phase 1 of the PCB findings: rules computed from the graph alone. Datasheet rules (supply limits, how control pins must be tied, required pins and setting resistors, pin names) are not computed yet; a build written before this rule set keeps its own findings for those rules, marked `source: build`.
 
@@ -25,6 +25,9 @@ This is Phase 1 of the PCB findings: rules computed from the graph alone. Datash
    It never writes `builds.json`, `waivers.csv`, `signoffs.csv`, `proposals.csv`, `net_annotations.csv` or `revision_attestations.csv`.
 
 4. **Triage.** For every error and warning, look at the schematic PDF (the bundle's `schematic pdf`, rendered with `../panel-review/scripts/render.py`) and confirm it before you report it. A finding that is a reader artefact is dropped from the report and noted; a rule that is wrong for a board is raised with the user, not hidden. Keep notes in `<bundle>/_panel-review/work/triage.md`.
+   - **Confirm errors in a second file.** The drawing shows what was drawn, not how Altium joined it. Before you report an error, or anything as a short or an open, confirm it in a file that could prove it wrong: the layout (`.PcbDoc`, read by the layout checks below), the PCB update logs (`Project Logs for <project>/*PCB ECO*.LOG`: "Added Pin To Net" lines), or the drill files. Name that file in the report. If no such file exists, say the finding is unconfirmed.
+   - **Layout checks.** When the bundle holds the board's `.PcbDoc` (job.json board `pcbdoc`, else the one `.PcbDoc` beside `project`), the run compares its pads with the graph. `pcb_layout_net_differs` means the schematic reading and the layout disagree on a net. Any graph finding on those pins carries `layout_conflict: true` and a note in its detail. Treat it as a reader artefact until the layout says otherwise.
+   - **DRC reports.** Never call an Altium DRC short-circuit line a short from the report alone. The report names the pour's layer (for example `PWR`), not its net, and says nothing about plating. `drc_short_circuit` judges each pad against the layout. *A real short* means plated copper touches two different nets. *Not a short* means a non-plated hole, or pours of one net. *Not settled* means the pad was not found. To check one by hand: `python3 -I _board-viewer/tools/altium_pcb.py "<PcbDoc>" --drc "<report>"`.
 
 5. **Refresh the viewer** with the board-viewer skill. The viewer shows `findings.json` in place of the build's own findings when the build ids match.
 
@@ -59,6 +62,9 @@ Each finding has `rule`, `severity`, `category`, `basis`, `detail`, a subject (`
 | | `protection_not_referenced` | error | a TVS/ESD part with no path to ground or a rail |
 | | `power_pin_on_unclassified_net` | info | power pins on a net whose name is not a rail name |
 | | `diode_polarity_unknown` | info | two-pin diodes/LEDs with no anode/cathode pin names |
+| Build completeness | `schdoc_label_named_like_power_port` | warning | a net label named like a power port (e.g. "GND") with no such port on its sheet, read as a separate net |
+| | `pcb_layout_net_differs` | warning | the `.PcbDoc` pads put pins on one net that the schematic reading splits, or the reverse |
+| Layout | `drc_short_circuit` | error for a real short; warning when not settled; info when not a short | a DRC report's short-circuit lines, judged against the layout's nets and hole plating |
 
 Traces pass through 2-pin resistors, inductors and ferrites whose far side is not a rail or ground; DNI parts are never traversed.
 
@@ -66,4 +72,5 @@ Traces pass through 2-pin resistors, inductors and ferrites whose far side is no
 
 - Never change a bundle's `builds.json`, waivers, sign-offs or other records. Write a waiver only when the user asks, with their reason.
 - Do not report a finding you have not looked at on the schematic.
+- Do not report an error you have not confirmed in a second file (layout, PCB update logs, drill files), and say which.
 - Keep the plugin org-neutral: no customer or board names in anything under `skills/`.

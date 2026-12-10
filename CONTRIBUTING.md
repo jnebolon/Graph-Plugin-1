@@ -56,7 +56,7 @@ Only `.claude-plugin/plugin.json`, `README.md` and `skills/` ship in the plugin.
 | panel-checks | `run_all.py checks` | the panel graph | `_panel-review/work/*`, `findings_manual.json` (Claude) |
 | panel-report | `run_all.py outputs` | everything above | `_panel-review/deliver/*`, `board-graph/builds.json` |
 | pcb-graph | `pcb_graph.py` | `.SchDoc`, netlist, BOM | `board-graph/builds.json` (append only) |
-| pcb-checks | `pcb_checks.py` | builds.json, waivers.csv | `board-graph/findings.json`, `design_checks.csv` |
+| pcb-checks | `pcb_checks.py` (+ `altium_pcb.py`) | builds.json, waivers.csv; the board's .PcbDoc and DRC report when present | `board-graph/findings.json`, `design_checks.csv` |
 | board-viewer | `boardgraph/board_viewer.py` | every builds.json under a folder | `board_graph_viewer.html` |
 
 Panel scripts find the job through `PANEL_JOB` or `--job <folder>` and load it through `cfg.py`, which reads `job.json` when it is imported. PCB scripts take the bundle folder as an argument and do not use `cfg.py`.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.0 — 2026-12-10
+Confirm schematic findings against the layout before reporting them. A review flagged an ESD part as ungrounded, and read an Altium DRC short-circuit report as a power-to-ground short. Neither was true: the layout grounds the part, and the DRC pads sit on non-plated holes.
+- altium.py: a net label now joins the same-named power port on its own sheet in every net scope, as Altium does. Before, this only happened in global scope, so a `GND` label beside `GND` power ports became a separate net. A label named like a power port with no such port on its sheet stays separate and is reported (`schdoc_label_named_like_power_port`, warning).
+- New `altium_pcb.py`: reads a `.PcbDoc` (pads with net, position, hole and plating; pours with layer, net and outline) and an Altium DRC report (.drc or .html). Each short-circuit violation is judged by the nets the copper really touches and whether the hole is plated. The report names layers, not nets.
+- pcb_checks.py: when the board's `.PcbDoc` is found (job.json `pcbdoc`, else the one beside `project`), it adds `pcb_layout_net_differs` (warning) where the layout and the schematic reading disagree on a net, and marks graph findings on those pins `layout_conflict` with a note. It adds `drc_short_circuit` from the DRC report (job.json `drc`, else found near the project): error for a real short, info when it is not one, warning when not settled.
+- pcb-checks skill: confirm every error in a second file (layout, PCB update logs or drill files) and name it in the report; never call a DRC short-circuit line a short from the report alone. job-config.md documents `pcbdoc`, `drc` and the label rule.
+- Validated: 40 tests pass (2 skipped); new tests/test_layout_checks.py. The local regression on 37 real PCB bundles gives the same findings and rebuilds. On a real board with its layout, the old reading differed from the layout on one net only (the label case fixed here); with this release all 890 pins the two share agree. Both of that board's DRC short-circuit pads were judged non-plated, so not a short.
+
 ## 0.17.1 — 2026-12-10
 Docs only. CONTRIBUTING.md section 3: a team ledger's location and setup go in your gitignored `CLAUDE.local.md`, and ledger numbers stay out of the repo, its commits and its pull requests. No change to what the plugin does; tests unchanged (31 pass, 2 skipped).
 
