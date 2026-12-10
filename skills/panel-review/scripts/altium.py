@@ -15,6 +15,9 @@ Connection rules (Altium's, as far as these records show them):
   - A pin joins a wire only at a wire vertex; pins at the same point join each other.
   - A wire end (or junction) lying on another wire segment joins that segment.
   - Net labels and ports join at their point (ports at both ends); power ports join across all sheets.
+  - A net label joins the same-named power port: on its own sheet in every scope (Altium does this; a
+    PCB update shows it), on any sheet under global scope. A label named like a power port that has no
+    such port on its sheet stays separate and is reported (issue "label_named_like_power_port").
   - Net identifier scope, as Altium's "Automatic" (override per board with "net_scope"): with sheet
     entries, hierarchical (labels and ports stay on their sheet; a sheet entry joins the same-named port,
     case-insensitively, in the sheet its symbol names); else flat (same-named ports join across sheets);
@@ -201,7 +204,7 @@ def read_board(files, scope=None, chan_fmt=None):
     (scope=None: Altium's Automatic rule, see net_scope). A sheet placed by several sheet symbols is read
     once per channel (see the module notes); chan_fmt is the project's channel designator format."""
     uf = _UF(); comps = {}; pin_names = {}; names = collections.defaultdict(set)
-    child_ports = {}; entries = []; issues = []; spelled = {}
+    child_ports = {}; entries = []; issues = []; spelled = {}; sheet_power = collections.defaultdict(set)
     recs = {fn: records(fn) for fn in files}
     scope = scope or net_scope(recs)
     instances, placed = channels(recs)
@@ -286,6 +289,7 @@ def read_board(files, scope=None, chan_fmt=None):
                 for q, k in points:
                     if q == p: uf.union(key, k)
                 names[key].add(('power' if t == '17' else 'label', nm))
+                if t == '17': sheet_power[sh].add(nm)
             elif t == '18':
                 x, y, w = _num(r, 'LOCATION.X'), _num(r, 'LOCATION.Y'), _num(r, 'WIDTH')
                 ends = [(x, y), (x + w, y)] if int(r.get('STYLE', 0) or 0) in (0, 1, 2, 3) else [(x, y), (x, y + w)]
@@ -320,6 +324,14 @@ def read_board(files, scope=None, chan_fmt=None):
     if scope == 'global':                   # global names: a net label joins the same-named power port
         for k in [k for k in names if k[0] == 'label']:
             if ('power', k[1]) in names: uf.union(k, ('power', k[1]))
+    else:                                   # a sheet's net label joins a same-named power port on that sheet
+        for k in [k for k in names if len(k) == 3 and k[1] == 'label']:
+            if k[2] in sheet_power[k[0]]:
+                uf.union(k, ('power', k[2]))
+            elif ('power', k[2]) in names:
+                issues.append(dict(type='label_named_like_power_port', sheet=k[0].split('#')[0], feature=f'net label "{k[2]}"',
+                                   note='a net label named like a power port, with no such power port on its sheet; '
+                                        'read as a separate net. Check the layout or Altium compile for this net'))
     for child, nm, key in entries:          # child: the placed sheet's file name, '#<channel>' when repeated
         k = child_ports.get(((child or '').lower(), (nm or '').lower()))
         if k: uf.union(key, k)
