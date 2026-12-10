@@ -56,7 +56,7 @@ def main(argv=None):
             t = src.read_text(encoding='utf-8')
             for k, v in subs.items():
                 t = t.replace(k, v)
-            out.write_text(t, encoding='utf-8', newline='\n')
+            out.write_bytes(t.encode('utf-8'))   # LF as in the template (write_text has no newline= before 3.10)
         else:
             shutil.copy2(src, out)
 
@@ -64,10 +64,10 @@ def main(argv=None):
     bg.mkdir(parents=True, exist_ok=True)
     for f in CORE + (VIEWER if a.with_viewer else []):
         shutil.copy2(BOARDGRAPH / f, bg / f)
-    (bg / 'SOURCE.txt').write_text(
+    (bg / 'SOURCE.txt').write_bytes((
         f'Copied from the panel-review plugin {version}: skills/panel-review/scripts/boardgraph/.\n'
-        'To update, copy the newer files from there and run the tests. Change them there, not here.\n',
-        encoding='utf-8', newline='\n')
+        'To update, copy the newer files from there and run the tests. Change them there, not here.\n'
+    ).encode('utf-8'))
     shutil.copytree(SAMPLE, dest / 'tests' / 'sample' / SAMPLE.name)
 
     print(f'{a.name}: written to {dest}')
