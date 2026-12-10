@@ -21,8 +21,7 @@ Pads6 holds binary records: a type byte, then six length-prefixed sub-records; t
 (0xFFFF none), u32, x i32, y i32, top/mid/bottom sizes (2 x i32 each), hole i32, three shape bytes,
 rotation f64, plated u8. Lengths are in units of 1/10000 mil. Polygon vertices (VX<n>, VY<n>) are in mils,
 absolute; DRC report and pad positions printed by Altium are relative to the board origin (Board6 ORIGINX/Y).
-Component designators come from the designator texts in Texts6 (see _designators), falling back to the
-Components6 SOURCEDESIGNATOR. Standard library only, plus the olefile copy shipped beside this file.
+Standard library only, plus the olefile copy shipped beside this file.
 """
 import json, os, re, struct, sys
 
@@ -49,36 +48,6 @@ def _text_records(ole, name):
     return out
 
 
-def _designators(ole):
-    """{component index: board designator} from the designator texts in Texts6.
-
-    On a multichannel board the Components6 record holds only the logical SOURCEDESIGNATOR (C1), shared by
-    every channel; the designator printed on the board (C1A, C1_CH2 ...) lives in the component's
-    designator text. Texts6 records: a type byte, a length-prefixed text block (component u16 at offset 7,
-    0xFFFF none; is-comment byte at 40, is-designator byte at 41), then the text as a length-prefixed
-    Pascal string. Returns {} when the stream is missing or not laid out this way."""
-    if not ole.exists('Texts6/Data'):
-        return {}
-    d = ole.openstream('Texts6/Data').read()
-    out, i = {}, 0
-    try:
-        while i < len(d):
-            i += 1
-            n, = struct.unpack_from('<I', d, i); i += 4
-            blk = d[i:i + n]; i += n
-            n2, = struct.unpack_from('<I', d, i); i += 4
-            txt = d[i:i + n2]; i += n2
-            if len(blk) < 42 or blk[41] != 1 or not txt:
-                continue
-            comp, = struct.unpack_from('<H', blk, 7)
-            name = txt[1:1 + txt[0]].decode('latin1').strip()
-            if comp != 0xFFFF and name:
-                out.setdefault(comp, name)
-    except struct.error:
-        return {}
-    return out
-
-
 def _mil(v):
     try:
         return float(str(v).lower().replace('mil', ''))
@@ -100,9 +69,7 @@ def read_pcbdoc(path):
             if m and int(m.group(1)) in LAYER_KEY:
                 names[v.strip().upper()] = LAYER_KEY[int(m.group(1))]
         nets = [r.get('NAME') for r in _text_records(ole, 'Nets6/Data')]
-        des = _designators(ole)                      # board designators (C1A) first: multichannel boards
-        comps = [des.get(k) or r.get('DESIGNATOR') or r.get('SOURCEDESIGNATOR') or r.get('NAME')
-                 for k, r in enumerate(_text_records(ole, 'Components6/Data'))]
+        comps = [r.get('SOURCEDESIGNATOR') or r.get('DESIGNATOR') or r.get('NAME') for r in _text_records(ole, 'Components6/Data')]
         pours = []
         for r in _text_records(ole, 'Polygons6/Data'):
             pts, k = [], 0
