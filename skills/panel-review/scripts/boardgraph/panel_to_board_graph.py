@@ -5,7 +5,7 @@ nets (net_class, voltage), erc.findings (rule, severity, subject_key, evidence_h
 Everything panel-only goes under graph.ext.panel. Nothing is dropped.
 
 usage: python -I panel_to_board_graph.py <job_folder> <out_builds.json>
-Reads <job>/_panel-review/deliver/{north,south}_panel_graph.json, design_checks.csv,
+Reads <job>/_panel-review/deliver/<panel>_panel_graph.json, design_checks.csv,
 load_budget.csv, *_fieldwiring_vs_asbuilt.csv, <job>/files/members.csv, <job>/job.json.
 It does not write anything inside _panel-review.
 """
