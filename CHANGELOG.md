@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.17.1 — 2026-12-10
+Docs only. CONTRIBUTING.md section 3: a team ledger's location and setup go in your gitignored `CLAUDE.local.md`, and ledger numbers stay out of the repo, its commits and its pull requests. No change to what the plugin does; tests unchanged (31 pass, 2 skipped).
+
 ## 0.17.0 — 2026-12-10
 One shared board-graph library, and a starter for colleagues who want their own plugin.
 - New `skills/panel-review/scripts/boardgraph/bgcore.py`: reading builds.json, picking the latest build per board (optionally per domain), finding bundles, reading waivers and findings.json, making a finding (subject_key, evidence_hash), applying waivers, and the core conformance check that was in the tests. pcb_checks.py, pcb_graph.py, make_viewer.py, shared_analyses.py and panel_to_board_graph.py now use it instead of their own copies. Findings and their hashes are unchanged.
