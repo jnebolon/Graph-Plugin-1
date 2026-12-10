@@ -221,6 +221,8 @@ def schdoc_extras(files, chan_fmt=None):
                     ref = cref((des.get(r['OWNERINDEX']) or '').strip().lstrip('!'))
                     if ref in comps and r.get('NAME'):
                         comps[ref]['params'].setdefault(r['NAME'], text(r, 'TEXT'))
+                        if r.get('ISHIDDEN') == 'T':               # not on the printed schematic
+                            comps[ref].setdefault('hidden', set()).add(r['NAME'])
             elif r.get('RECORD') == '44':
                 impl_owner[i] = r.get('OWNERINDEX')
         for i, r in byidx.items():
@@ -442,7 +444,9 @@ def build(bundle, prev=None, created_at=None, members=None, board=None):
         b = bom_by_ref.get(r)
         et = ELEMENT.get(altium.category(r), altium.category(r))
         comment = p.get('Comment')
-        is_dnp = bool(re.search(DNI, comment or '', re.I))
+        dni_text = bool(re.search(DNI, comment or '', re.I))
+        hidden_dni = dni_text and 'Comment' in x.get('hidden', ())  # a hidden Comment the print does not show
+        is_dnp = dni_text and not hidden_dni
         sch_pn = (p.get('Manufacturer Part Number') or '').strip() or None
         val, vsrc, vsi = None, None, None
         if et in PASSIVE:
@@ -479,6 +483,13 @@ def build(bundle, prev=None, created_at=None, members=None, board=None):
             kind = f" (schematic part kind: {altium.KIND[x['kind']]})" if x['kind'] in altium.NO_BOM_KINDS else ''
             F.add('bom_omission', 'info', f'{r} ({sch_pn}) is not a BOM part: no BOM line for this designator{kind}.',
                   f'ref={r}', dict(refs=[r]), ref=r)
+        if hidden_dni:
+            shown = p.get('Manufacturer Part Number') or p.get('Value')
+            F.add('dnp_comment_hidden', 'info',
+                  f"{r} has a hidden Comment '{comment}' that the printed schematic does not show"
+                  f"{' (it shows ' + shown + ')' if shown else ''}; read as fitted"
+                  f"{' (BOM line ' + str(b['pos']) + ' lists it)' if b else ''}. Confirm with the designer whether it is fitted.",
+                  f'ref={r}', dict(refs=[r], comment=comment, bom_line=b['pos'] if b else None), ref=r)
         if M['bom'] and b and is_dnp:
             F.add('bom_lists_dnp_part', 'warning', f"{r} is marked do-not-install on the schematic ({comment}) but BOM line {b['pos']} lists it.",
                   f'ref={r}', dict(refs=[r], bom_line=b['pos']), ref=r)
@@ -620,7 +631,7 @@ def build(bundle, prev=None, created_at=None, members=None, board=None):
                 'absent values': "null, never ''.",
                 'net.pcb_inductor': 'present ONLY on a net an engineer confirmed is a PCB-trace coil (board-graph/net_annotations.csv). Its member pins are on the coil, not tied together.',
                 'component.model_status': 'passive|mechanical|dnp|none.',
-                'component.dnp / dnp_source': 'true = Do Not Install (schematic Comment matches DNI/DNP/DNF/NOT FITTED/NO POP).',
+                'component.dnp / dnp_source': 'true = Do Not Install (a visible schematic Comment matches DNI/DNP/DNF/NOT FITTED/NO POP; a hidden one is a dnp_comment_hidden note).',
                 'component.bom_status': 'present|dnp|exempt (test points, fiducials, holes, board, no-BOM kinds)|missing.',
                 'pin.electrical / electrical_source': ".SchDoc type; 'default' = key omitted by Altium (inferred Input) - treat cautiously.",
                 'net.net_class / net_class_source / voltage': 'power|ground|bus|null; rails carry nominal V parsed from the name.',

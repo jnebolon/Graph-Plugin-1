@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.1 — 2026-12-10
+A hidden "DNI" Comment no longer marks a part do-not-install. Found by re-running the review on a 35-board set: some parts carry a Comment of DNI that is hidden on the schematic, while the print shows a part number and the BOM buys the part, and they were reported as `bom_lists_dnp_part`.
+- altium.py, pcb_graph.py: parameters hidden on the schematic (`ISHIDDEN=T`) are recorded. A DNI/DNP match in a hidden Comment no longer sets `dnp` and no longer leaves the part off a BOM made from the sheets. A new note, `dnp_comment_hidden` (info), asks to confirm with the designer. A shown DNI Comment works as before.
+- Validated: 43 tests pass (2 skipped); the new tests/test_hidden_dni.py fails on 0.18.0. On the 35 boards, findings changed on three only: four `bom_lists_dnp_part` warnings became `dnp_comment_hidden` notes, two notes that followed from reading those parts as DNI are gone, and six test points with a hidden DNI Comment get the new note. The local regression on 37 real bundles is unchanged except for those same three boards.
+
 ## 0.18.0 — 2026-12-10
 Confirm schematic findings against the layout before reporting them. A review flagged an ESD part as ungrounded, and read an Altium DRC short-circuit report as a power-to-ground short. Neither was true: the layout grounds the part, and the DRC pads sit on non-plated holes.
 - altium.py: a net label now joins the same-named power port on its own sheet in every net scope, as Altium does. Before, this only happened in global scope, so a `GND` label beside `GND` power ports became a separate net. A label named like a power port with no such port on its sheet stays separate and is reported (`schdoc_label_named_like_power_port`, warning).

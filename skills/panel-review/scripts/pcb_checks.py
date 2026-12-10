@@ -76,6 +76,7 @@ CAT = {  # rule -> (category, basis)
     'bom_part_number_differs': ('Drawings & BOM', 'BOM vs schematic'),
     'bom_quantity_mismatch': ('Drawings & BOM', 'BOM vs schematic'),
     'bom_lists_dnp_part': ('Drawings & BOM', 'BOM vs schematic'),
+    'dnp_comment_hidden': ('Drawings & BOM', 'BOM vs schematic'),
     'bom_omission': ('Drawings & BOM', 'BOM vs schematic'),
     'bom_description_conflict': ('Drawings & BOM', 'BOM description'),
     'net_annotation_stale': ('Drawings & BOM', 'engineer net annotations'),
@@ -101,11 +102,11 @@ LAYOUT_RULES = {'pcb_layout_net_differs', 'drc_short_circuit'}
 GRAPH_RULES = {r for r in CAT} - {'netlist_schdoc_mismatch', 'netlist_part_not_in_schdoc', 'schdoc_unsupported_feature',
                                   'schdoc_sheet_entry_unlinked', 'preflight_ref_unannotated', 'bom_designator_not_in_schematic',
                                   'bom_part_number_differs', 'bom_quantity_mismatch', 'bom_lists_dnp_part', 'bom_omission',
-                                  'net_annotation_stale', 'schdoc_label_named_like_power_port'} - LAYOUT_RULES
+                                  'dnp_comment_hidden', 'net_annotation_stale', 'schdoc_label_named_like_power_port'} - LAYOUT_RULES
 CROSS_SEVERITY = {'netlist_schdoc_mismatch': 'error', 'netlist_part_not_in_schdoc': 'error',
                   'schdoc_unsupported_feature': 'warning', 'schdoc_sheet_entry_unlinked': 'warning',
                   'preflight_ref_unannotated': 'info', 'bom_designator_not_in_schematic': 'warning',
-                  'bom_part_number_differs': 'warning', 'bom_quantity_mismatch': 'warning', 'bom_lists_dnp_part': 'warning',
+                  'bom_part_number_differs': 'warning', 'bom_quantity_mismatch': 'warning', 'bom_lists_dnp_part': 'warning', 'dnp_comment_hidden': 'info',
                   'bom_omission': 'warning', 'net_annotation_stale': 'warning',
                   'schdoc_label_named_like_power_port': 'warning'}
 

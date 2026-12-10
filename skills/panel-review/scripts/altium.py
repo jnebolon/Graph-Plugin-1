@@ -217,10 +217,12 @@ def read_board(files, scope=None, chan_fmt=None):
             issues.append(dict(type='unsupported_feature', feature='repeated sheet holding sheet symbols', sheet=base))
         byidx = {i - 1: r for i, r in enumerate(R)}             # OWNERINDEX counts from the first object
         des = {r.get('OWNERINDEX'): r.get('TEXT') for r in R if r.get('RECORD') == '34'}
-        params = collections.defaultdict(dict)
+        params = collections.defaultdict(dict); hidden = collections.defaultdict(set)
         for r in R:
             if r.get('RECORD') == '41' and 'OWNERINDEX' in r:
                 params[r['OWNERINDEX']].setdefault(r.get('NAME'), r.get('TEXT'))
+                if r.get('ISHIDDEN') == 'T':
+                    hidden[r['OWNERINDEX']].add(r.get('NAME'))
         # unsupported features -------------------------------------------------------------------------
         for t, what in UNSUPPORTED.items():
             n = sum(1 for r in R if r.get('RECORD') == t)
@@ -237,6 +239,7 @@ def read_board(files, scope=None, chan_fmt=None):
             c = comps.setdefault(ref, dict(ref=ref, sheets=set(), kind=kind, params={}, rec=r))
             c['sheets'].add(base)
             for k, v in params[str(i)].items(): c['params'].setdefault(k, v)
+            c.setdefault('hidden', set()).update(hidden[str(i)])
         # wires --------------------------------------------------------------------------------------------
         segs = []
         for r in R:
@@ -364,7 +367,8 @@ def board_bom(comps, dni=DEFAULT_DNI):
         c = comps[ref]; p = c['params']; r = c['rec']
         pn = (p.get('Manufacturer Part Number') or '').strip().lstrip("'")   # '885012205037: a pasted Excel text mark
         why = None
-        if re.search(dni, p.get('Comment') or '', re.I): why = 'do not install (Comment)'
+        if re.search(dni, p.get('Comment') or '', re.I) and 'Comment' not in c.get('hidden', ()):
+            why = 'do not install (Comment)'                 # a hidden Comment is not on the print: read as fitted
         elif c['kind'] in NO_BOM_KINDS: why = f"component kind: {KIND.get(c['kind'], c['kind'])}"
         elif not pn: why = 'no Manufacturer Part Number parameter'
         if why:
