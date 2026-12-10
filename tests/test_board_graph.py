@@ -123,11 +123,22 @@ class Viewer(unittest.TestCase):
             run_script(BOARDGRAPH / 'board_viewer.py', bundle, '--out', out)
             html = out.read_text(encoding='utf-8')
             self.assertIn('"datasheets":[{"doc":"000123","file":"Maker_MCU-0001_datasheet.pdf","status":"in library",'
-                          '"href":"specs/Maker_MCU-0001_datasheet.pdf"}]', html)
-            self.assertIn('"datasheets":[{"doc":"000124","file":"not_in_specs.pdf","status":"in library","href":null}]', html,
+                          '"href":"specs/Maker_MCU-0001_datasheet.pdf","url":null}]', html)
+            self.assertIn('"datasheets":[{"doc":"000124","file":"not_in_specs.pdf","status":"in library","href":null,"url":null}]', html,
                           'a file that is not in specs/ gets no link')
             self.assertEqual(html.count('"datasheets":'), 3, 'only listed parts (U1, U2, U3) get datasheets')
             self.assertEqual((bundle / 'board-graph' / 'builds.json').read_bytes(), before, 'builds.json is only read')
+            run_script(BOARDGRAPH / 'board_viewer.py', bundle, '--out', out, '--datasheet-url', 'https://library.example.com/docs/{doc}')
+            html = out.read_text(encoding='utf-8')
+            self.assertIn('"url":"https://library.example.com/docs/000123"', html)
+            self.assertIn('"url":"https://library.example.com/docs/000124"', html, 'a library link needs no local file')
+            (bundle / 'datasheets.csv').write_text('part_number,doc_number,file,status,doc_id' + chr(10)
+                                                   + 'MCU-0001,000123,x.pdf,in library,ab-12' + chr(10)
+                                                   + 'SNS-0002,000124,y.pdf,in library,' + chr(10), encoding='utf-8')
+            run_script(BOARDGRAPH / 'board_viewer.py', bundle, '--out', out, '--datasheet-url', 'https://library.example.com/d/{doc_id}')
+            html = out.read_text(encoding='utf-8')
+            self.assertIn('"url":"https://library.example.com/d/ab-12"', html)
+            self.assertIn('"doc":"000124","file":"y.pdf","status":"in library","href":null,"url":null', html, 'no doc_id, no link')
 
     def test_viewer_list_writes_nothing(self):
         with TempCopy(SAMPLE) as folder:

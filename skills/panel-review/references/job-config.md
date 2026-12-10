@@ -221,7 +221,7 @@ A panel group's **`supporting`** list (survey) holds the job's other documents t
 
 ## datasheets.csv
 
-`part_number, doc_number, file, status` — one row per part number per document. `status` is `in library` or `not uploaded`. A part number may have several documents (datasheet, manual, product data). The board graph viewer reads it too: it matches `part_number` to each component's part number (ignoring case, spaces and hyphens, and through `pn_aliases`) and links `file` when it is in the job's `specs/` folder.
+`part_number, doc_number, file, status` (optional `doc_id`: the library's document id) — one row per part number per document. `status` is `in library` or `not uploaded`. A part number may have several documents (datasheet, manual, product data). The board graph viewer reads it too: it matches `part_number` to each component's part number (ignoring case, spaces and hyphens, and through `pn_aliases`) and links `file` when it is in the job's `specs/` folder.
 
 ## Datasheet coverage (ds_coverage.py)
 
