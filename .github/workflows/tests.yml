@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04  # the newest runner with a Python 3.9 build
             python: "3.9"     # oldest supported: catches newer syntax
           - os: ubuntu-latest
             python: "3.13"

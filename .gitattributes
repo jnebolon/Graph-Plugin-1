@@ -1,1 +1,4 @@
-* text=auto
+# The test samples must stay byte-for-byte as written: build ids hash the files,
+# so a checkout that turns LF into CRLF would change them.
+tests/sample/** -text
+tests/expected/** -text
