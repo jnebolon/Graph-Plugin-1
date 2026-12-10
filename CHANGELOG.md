@@ -1,10 +1,15 @@
 # Changelog
 
+## 0.16.1 — 2026-12-10
+Datasheet links that work from any copy of the viewer. (Was meant for PR 23, but that PR was merged before this change.)
+- Library links: `board_viewer.py --datasheet-url <template>` (or job.json `datasheet_url`) links each document to the document library, with `{doc}` replaced by its document number (or `{doc_id}` by the optional `doc_id` column of datasheets.csv), so the link works from any copy of the viewer, including a published one. The local PDF stays as a second "(local copy)" link.
+- datasheets.csv may carry a `doc_id` column (the library's document id), used by `{doc_id}`.
+- Validated: 20 tests pass (2 skipped); the new cases cover `{doc}`, `{doc_id}` and no link when a row has no doc_id. On a real PCB bundle all 67 parts with datasheets link to their 29 library documents, which open as PDFs for a signed-in user.
+
 ## 0.16.0 — 2026-12-10
 Datasheet links in the board graph viewer.
 - make_viewer.py: when a bundle has a datasheet index (job.json `datasheet_index`, default `datasheets.csv`), each component whose part number is listed gets its documents (`datasheets`: PDF Swallow document number, file, status, and a link relative to the viewer when the file is in the bundle's `specs/`). Part numbers match ignoring case, spaces and hyphens, and through job.json `pn_aliases`. Added only to the viewer's embedded copy; builds.json is still only read.
 - board_viewer_template.html: the Components tab gets a Datasheet column when any part has one, and a part's details show its datasheets with a link to the PDF.
-- Library links: `board_viewer.py --datasheet-url <template>` (or job.json `datasheet_url`) links each document to the document library, with `{doc}` replaced by its document number (or `{doc_id}` by the optional `doc_id` column of datasheets.csv), so the link works from any copy of the viewer, including a published one. The local PDF stays as a second "(local copy)" link.
 - board-viewer skill and references/job-config.md describe it. New test: tests/test_board_graph.py `test_viewer_links_datasheets`.
 - Validated: 20 tests pass (2 skipped, as before); on a real PCB bundle with 32 datasheet rows, 67 parts got a datasheet and the links opened the PDFs from specs/.
 
